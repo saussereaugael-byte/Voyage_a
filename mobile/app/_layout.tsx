@@ -23,6 +23,8 @@ function Root() {
       <Stack.Screen name="index" options={{ title: 'Mes voyages' }} />
       <Stack.Screen name="new-trip" options={{ title: 'Nouveau voyage' }} />
       <Stack.Screen name="trip/[id]" options={{ title: 'Voyage' }} />
+      <Stack.Screen name="trip/[id]/themes" options={{ title: 'Thèmes' }} />
+      <Stack.Screen name="trip/[id]/planning" options={{ title: 'Planning' }} />
     </Stack>
   );
 }
