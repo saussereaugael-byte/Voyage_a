@@ -88,7 +88,8 @@ export default function HomeScreen() {
             </Text>
           }
           renderItem={({ item }) => (
-            <View
+            <Pressable
+              onPress={() => router.push(`/trip/${item.id}`)}
               style={{ backgroundColor: '#f6f7f9', borderRadius: 12, padding: 16, gap: 4 }}
             >
               <Text style={{ fontSize: 16, fontWeight: '600' }}>{item.destination}</Text>
@@ -105,7 +106,7 @@ export default function HomeScreen() {
               {item.neighborhood ? (
                 <Text style={{ color: '#555', fontSize: 13 }}>Quartier : {item.neighborhood}</Text>
               ) : null}
-            </View>
+            </Pressable>
           )}
         />
       )}

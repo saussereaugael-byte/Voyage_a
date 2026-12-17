@@ -22,6 +22,7 @@ function Root() {
     <Stack screenOptions={{ headerTitle: 'Voyage_a' }}>
       <Stack.Screen name="index" options={{ title: 'Mes voyages' }} />
       <Stack.Screen name="new-trip" options={{ title: 'Nouveau voyage' }} />
+      <Stack.Screen name="trip/[id]" options={{ title: 'Voyage' }} />
     </Stack>
   );
 }
