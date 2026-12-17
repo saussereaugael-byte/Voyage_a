@@ -154,6 +154,21 @@ export default function TripDetailScreen() {
         {hasStroller ? <Text style={{ color: '#8a6d1a' }}>👶 Siège auto / poussette : taxi ou VTC équipé conseillé</Text> : null}
       </View>
 
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable
+          onPress={() => router.push(`/trip/${id}/themes`)}
+          style={{ flex: 1, padding: 14, borderRadius: 10, backgroundColor: '#2f5fd0' }}
+        >
+          <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>🎯 Thèmes</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => router.push(`/trip/${id}/planning`)}
+          style={{ flex: 1, padding: 14, borderRadius: 10, backgroundColor: '#111' }}
+        >
+          <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>📅 Planning</Text>
+        </Pressable>
+      </View>
+
       <View style={{ gap: 8 }}>
         {trip.status === 'brouillon' ? (
           <ActionBtn label="Marquer comme planifié" onPress={() => updateStatus({ status: 'planifie' })} dark />
