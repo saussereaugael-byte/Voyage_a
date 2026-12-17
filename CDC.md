@@ -4,7 +4,7 @@
 | | |
 |---|---|
 | **Projet** | Voyage_a |
-| **Version du document** | 1.0 |
+| **Version du document** | 1.1 |
 | **Statut** | Brouillon |
 | **Licence** | MIT |
 
@@ -43,12 +43,19 @@ L'utilisateur saisit les informations de base du voyage :
 - le **temps de trajet estimé** et le **coût estimé**,
 - les adaptations liées aux enfants (siège auto, poussette, fatigue, heure tardive).
 
-### 2.3 Météo de la destination
+### 2.3 Organisation du départ
+De manière symétrique, à partir de l'**horaire de décollage**, du **quartier de séjour** et des contraintes du vol (compagnie, bagages, délais d'enregistrement), l'application préconise :
+- le **mode de transport** pour rejoindre l'aéroport (taxi, VTC, métro, bus, train, navette…),
+- l'**heure de départ conseillée du logement**, avec la marge nécessaire pour l'enregistrement et les contrôles de sécurité,
+- le **temps de trajet estimé** et le **coût estimé**,
+- les adaptations liées aux voyageurs (sièges auto et poussettes pour les enfants, heure matinale, quantité de bagages).
+
+### 2.4 Météo de la destination
 - Récupération des **informations météorologiques** de la destination sur la période du voyage (prévisions jour par jour : température, précipitations, vent, pictogramme).
 - Affichage clair de la météo dans la fiche du voyage.
 - Le **planning est construit en fonction de la météo** : activités extérieures privilégiées par beau temps, activités couvertes (musées, centres commerciaux, aquariums…) en cas de pluie.
 
-### 2.4 Thèmes d'activités
+### 2.5 Thèmes d'activités
 L'utilisateur choisit un ou plusieurs **thèmes** qui orientent les préconisations :
 - Musées & culture
 - Gastronomie
@@ -60,7 +67,7 @@ L'utilisateur choisit un ou plusieurs **thèmes** qui orientent les préconisati
 - Sport & aventure
 - Nightlife
 
-### 2.5 Fiche activité
+### 2.6 Fiche activité
 Quand une activité est préconisée, sa page affiche :
 - une **image** représentant l'activité,
 - un **petit texte** de description,
@@ -71,12 +78,12 @@ Quand une activité est préconisée, sa page affiche :
 - **comment se rendre sur place** (itinéraire depuis le logement ou l'activité précédente),
 - les **prix des transports en commun** pour s'y rendre.
 
-### 2.6 Chatbot IA et adaptation du planning
+### 2.7 Chatbot IA et adaptation du planning
 - Un **chatbot IA** intégré permet à l'utilisateur de faire ses retours en langage naturel (« trop chargé le mardi », « on veut plus de musées », « les enfants n'aiment pas marcher », « pluie prévue jeudi »…).
 - Le planificateur **adapte le planning en fonction des retours** de l'utilisateur (déplacement, remplacement ou suppression d'activités, ajustement des horaires).
 - Le chatbot peut aussi répondre aux questions sur le voyage (météo, transports, horaires).
 
-### 2.7 Gestion de l'historique des voyages
+### 2.8 Gestion de l'historique des voyages
 - Les voyages sont **historisés**.
 - L'utilisateur peut consulter ses voyages **passés** et **à venir**.
 - Il peut **ajouter un nouveau voyage** à planifier.
@@ -89,7 +96,7 @@ Quand une activité est préconisée, sa page affiche :
 
 1. **Accueil** : liste des voyages (à venir / passés / archivés) + bouton « Nouveau voyage ».
 2. **Création** : formulaire vol + voyageurs + quartier.
-3. **Arrivée** : préconisation d'organisation de l'arrivée (transports locaux).
+3. **Arrivée & départ** : préconisations d'organisation de l'arrivée et du départ (transports locaux, horaires, coûts).
 4. **Météo** : affichage des prévisions de la destination.
 5. **Thèmes** : sélection des centres d'intérêt.
 6. **Planning** : planning jour par jour généré (météo + thèmes + contraintes voyageurs).
@@ -125,12 +132,13 @@ Quand une activité est préconisée, sa page affiche :
 
 ---
 
-## 6. Architecture cible (proposition)
+## 6. Architecture cible (proposition — socle léger)
 
-- **Application mobile** cross-platform (React Native ou Flutter).
-- **Backend API** (Node.js/TypeScript ou Python) : gestion des utilisateurs, voyages, planning, chatbot.
-- **Base de données** : relationnelle (PostgreSQL) pour utilisateurs/voyages/planning + stockage des images (blob/S3).
-- **Moteur de planification** : règles métiers (météo, thèmes, contraintes voyageurs) + intégration du LLM pour le chatbot et l'adaptation du planning.
+Le socle doit rester **léger et simple à maintenir**, sans serveur dédié à opérer :
+
+- **Application mobile** cross-platform unique (Expo / React Native), déployée sur iOS et Android.
+- **Backend as a Service** (Supabase ou Firebase) : authentification, base de données (voyages, plannings, activités, historique) et stockage des images — aucun backend custom.
+- **Fonctions serverless légères** (Edge Functions Supabase / Cloud Functions), utilisées uniquement pour le moteur de planification (règles météo + thèmes + contraintes voyageurs) et l'appel au LLM du chatbot.
 - **Services externes** : vol, météo, lieux, transports (voir §5).
 
 ---
@@ -149,6 +157,7 @@ Quand une activité est préconisée, sa page affiche :
 
 - Un utilisateur peut créer un voyage complet (vol, voyageurs, enfants/âges, quartier) en moins de 3 minutes.
 - L'application propose un itinéraire d'arrivée adapté (mode, horaire, coût) à partir de l'heure d'atterrissage et du quartier.
+- L'application propose aussi un itinéraire de départ adapté (mode, heure de départ du logement, coût) à partir de l'heure de décollage et du quartier.
 - La météo de la destination s'affiche pour chaque jour du voyage et influence le planning généré.
 - Chaque activité proposée dispose d'une fiche complète (image, texte, durée, enchaînement, restaurants à proximité, accès, prix des transports).
 - Le chatbot modifie le planning de manière cohérente après un retour utilisateur explicite.
