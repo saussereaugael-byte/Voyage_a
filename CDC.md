@@ -4,7 +4,7 @@
 | | |
 |---|---|
 | **Projet** | Voyage_a |
-| **Version du document** | 1.1 |
+| **Version du document** | 1.2 |
 | **Statut** | Brouillon |
 | **Licence** | MIT |
 
@@ -132,13 +132,13 @@ Quand une activité est préconisée, sa page affiche :
 
 ---
 
-## 6. Architecture cible (proposition — socle léger)
+## 6. Architecture cible (validée — socle léger)
 
-Le socle doit rester **léger et simple à maintenir**, sans serveur dédié à opérer :
+Le socle doit rester **léger et simple à maintenir**, sans serveur dédié à opérer. **Stack retenue : Expo / React Native + Supabase.**
 
-- **Application mobile** cross-platform unique (Expo / React Native), déployée sur iOS et Android.
-- **Backend as a Service** (Supabase ou Firebase) : authentification, base de données (voyages, plannings, activités, historique) et stockage des images — aucun backend custom.
-- **Fonctions serverless légères** (Edge Functions Supabase / Cloud Functions), utilisées uniquement pour le moteur de planification (règles météo + thèmes + contraintes voyageurs) et l'appel au LLM du chatbot.
+- **Application mobile** : **Expo / React Native** (un seul codebase JS/TS déployé sur iOS et Android).
+- **Backend as a Service** : **Supabase** — authentification, base de données PostgreSQL (voyages, plannings, activités, historique) et stockage des images. Aucun backend custom.
+- **Fonctions serverless légères** : **Edge Functions Supabase**, utilisées uniquement pour le moteur de planification (règles météo + thèmes + contraintes voyageurs) et l'appel au LLM du chatbot.
 - **Services externes** : vol, météo, lieux, transports (voir §5).
 
 ---
