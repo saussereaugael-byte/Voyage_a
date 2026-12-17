@@ -167,6 +167,12 @@ export default function TripDetailScreen() {
         >
           <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>📅 Planning</Text>
         </Pressable>
+        <Pressable
+          onPress={() => router.push(`/trip/${id}/chat`)}
+          style={{ flex: 1, padding: 14, borderRadius: 10, backgroundColor: '#1c7c3d' }}
+        >
+          <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>💬 Chatbot</Text>
+        </Pressable>
       </View>
 
       <View style={{ gap: 8 }}>
