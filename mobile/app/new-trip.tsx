@@ -57,9 +57,17 @@ export default function NewTripScreen() {
     if (returnDate.trim() && !ret) return setError('Date retour invalide (AAAA-MM-JJ).');
 
     setBusy(true);
+    const { data: userData } = await supabase.auth.getUser();
+    const userId = userData.user?.id;
+    if (!userId) {
+      setError('Session expirée, reconnecte-toi.');
+      setBusy(false);
+      return;
+    }
     const { data: trip, error: tripErr } = await supabase
       .from('trips')
       .insert({
+        user_id: userId,
         destination: destination.trim(),
         airport_code: airportCode.trim() || null,
         airline: airline.trim() || null,
