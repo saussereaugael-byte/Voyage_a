@@ -15,7 +15,7 @@ create table if not exists public.profiles (
 
 create table if not exists public.trips (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   destination text not null,
   airport_code text,
   airline text,
@@ -86,6 +86,9 @@ create table if not exists public.chat_messages (
   planning_change jsonb,
   created_at timestamptz not null default now()
 );
+
+-- Valeur par défaut user_id = utilisateur connecté (bases existantes)
+alter table public.trips alter column user_id set default auth.uid();
 
 -- Création automatique du profil à l'inscription (auth.users -> profiles)
 create or replace function public.handle_new_user()
