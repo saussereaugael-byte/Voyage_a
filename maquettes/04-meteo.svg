@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="390" height="844" fill="#ffffff"/>
+  <text x="20" y="34" font-size="13" fill="#111">9:41</text>
+  <text x="195" y="72" font-size="20" font-weight="700" text-anchor="middle" fill="#111">Météo — Tokyo</text>
+  <rect x="20" y="96" width="350" height="120" rx="12" fill="#eaf3ff"/>
+  <text x="36" y="136" font-size="15" font-weight="600" fill="#111">Aujourd'hui · mar. 12 avr.</text>
+  <text x="60" y="182" font-size="34" font-weight="700" fill="#111">18°</text>
+  <text x="130" y="182" font-size="40" fill="#111">🌤️</text>
+  <text x="200" y="150" font-size="13" fill="#333">Ressenti 17° · Vent 12 km/h</text>
+  <text x="200" y="170" font-size="13" fill="#333">Précipitations 10% · UV modéré</text>
+  <text x="20" y="248" font-size="13" font-weight="600" fill="#888">PRÉVISIONS 7 JOURS</text>
+  <g font-size="12" fill="#333" text-anchor="middle">
+    <rect x="20" y="258" width="46" height="96" rx="8" fill="#f6f7f9"/>
+    <text x="43" y="280">Mar</text><text x="43" y="308" font-size="20">🌤️</text><text x="43" y="334">18°</text>
+    <rect x="72" y="258" width="46" height="96" rx="8" fill="#f6f7f9"/>
+    <text x="95" y="280">Mer</text><text x="95" y="308" font-size="20">🌧️</text><text x="95" y="334">15°</text>
+    <rect x="124" y="258" width="46" height="96" rx="8" fill="#f6f7f9"/>
+    <text x="147" y="280">Jeu</text><text x="147" y="308" font-size="20">🌧️</text><text x="147" y="334">14°</text>
+    <rect x="176" y="258" width="46" height="96" rx="8" fill="#f6f7f9"/>
+    <text x="199" y="280">Ven</text><text x="199" y="308" font-size="20">⛅</text><text x="199" y="334">17°</text>
+    <rect x="228" y="258" width="46" height="96" rx="8" fill="#f6f7f9"/>
+    <text x="251" y="280">Sam</text><text x="251" y="308" font-size="20">☀️</text><text x="251" y="334">21°</text>
+    <rect x="280" y="258" width="46" height="96" rx="8" fill="#f6f7f9"/>
+    <text x="303" y="280">Dim</text><text x="303" y="308" font-size="20">☀️</text><text x="303" y="334">22°</text>
+    <rect x="332" y="258" width="38" height="96" rx="8" fill="#f6f7f9"/>
+    <text x="351" y="280">Lun</text><text x="351" y="308" font-size="18">🌤️</text><text x="351" y="334">20°</text>
+  </g>
+  <rect x="20" y="378" width="350" height="70" rx="12" fill="#fff8e6" stroke="#f0dfae"/>
+  <text x="36" y="408" font-size="13" font-weight="600" fill="#8a6d1a">☔ Mercredi &amp; jeudi : pluie prévue</text>
+  <text x="36" y="428" font-size="12" fill="#8a6d1a">→ activités couvertes privilégiées ces jours-là dans le planning</text>
+</svg>

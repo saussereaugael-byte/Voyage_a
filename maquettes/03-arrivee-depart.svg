@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="390" height="844" fill="#ffffff"/>
+  <text x="20" y="34" font-size="13" fill="#111">9:41</text>
+  <text x="195" y="72" font-size="20" font-weight="700" text-anchor="middle" fill="#111">Arrivée &amp; départ</text>
+  <rect x="20" y="96" width="350" height="250" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="36" y="128" font-size="15" font-weight="700" fill="#111">🛬 À l'arrivée — mar. 12 avr., atterrissage 18:20</text>
+  <text x="36" y="156" font-size="13" fill="#333">→ Métro Narita Express vers Shinjuku</text>
+  <text x="36" y="178" font-size="13" fill="#333">Départ aéroport conseillé : 19:30</text>
+  <text x="36" y="200" font-size="13" fill="#333">Durée estimée : 55 min · Coût : ~3 170 ¥/pers.</text>
+  <text x="36" y="230" font-size="12" fill="#8a6d1a">👶 Avec un enfant de 4 ans : prévoir la poussette,</text>
+  <text x="36" y="248" font-size="12" fill="#8a6d1a">sièges enfants disponibles dans les rames prioritaires.</text>
+  <rect x="36" y="268" width="150" height="34" rx="8" fill="#111"/>
+  <text x="111" y="290" font-size="13" fill="#fff" text-anchor="middle">Voir l'itinéraire</text>
+  <rect x="20" y="362" width="350" height="250" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="36" y="394" font-size="15" font-weight="700" fill="#111">🛫 Au départ — jeu. 19 avr., décollage 23:45</text>
+  <text x="36" y="422" font-size="13" fill="#333">→ Taxi réservé vers l'aéroport (recommandé)</text>
+  <text x="36" y="444" font-size="13" fill="#333">Départ du logement conseillé : 19:30 (4h avant)</text>
+  <text x="36" y="466" font-size="13" fill="#333">Durée estimée : 50 min · Coût : ~8 500 ¥</text>
+  <text x="36" y="496" font-size="12" fill="#8a6d1a">👶 Enfant en bas âge : siège auto obligatoire en taxi,</text>
+  <text x="36" y="514" font-size="12" fill="#8a6d1a">réservation avec siège enfant incluse.</text>
+  <rect x="36" y="534" width="150" height="34" rx="8" fill="#111"/>
+  <text x="111" y="556" font-size="13" fill="#fff" text-anchor="middle">Voir l'itinéraire</text>
+</svg>

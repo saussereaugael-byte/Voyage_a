@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="390" height="844" fill="#ffffff"/>
+  <text x="20" y="34" font-size="13" fill="#111">9:41</text>
+  <text x="195" y="72" font-size="20" font-weight="700" text-anchor="middle" fill="#111">Planning — Tokyo</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="20" y="92" width="66" height="30" rx="15" fill="#111"/><text x="53" y="111" fill="#fff">Mer 12</text>
+    <rect x="92" y="92" width="66" height="30" rx="15" fill="#f6f7f9" stroke="#e3e5e8"/><text x="125" y="111" fill="#555">Jeu 13 🌧️</text>
+    <rect x="164" y="92" width="66" height="30" rx="15" fill="#f6f7f9" stroke="#e3e5e8"/><text x="197" y="111" fill="#555">Ven 14</text>
+    <rect x="236" y="92" width="66" height="30" rx="15" fill="#f6f7f9" stroke="#e3e5e8"/><text x="269" y="111" fill="#555">Sam 15</text>
+    <rect x="308" y="92" width="62" height="30" rx="15" fill="#f6f7f9" stroke="#e3e5e8"/><text x="339" y="111" fill="#555">Dim 16</text>
+  </g>
+  <text x="20" y="156" font-size="14" font-weight="700" fill="#111">Mercredi 12 avril · 🌤️ 18°</text>
+  <rect x="20" y="168" width="350" height="110" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <rect x="20" y="168" width="6" height="110" fill="#2f5fd0"/>
+  <text x="40" y="192" font-size="12" fill="#888">09:00 · 2h30</text>
+  <text x="40" y="212" font-size="14" font-weight="600" fill="#111">🏛️ Musée national de Tokyo</text>
+  <text x="40" y="232" font-size="12" fill="#555">Ueno · Métro ligne Ginza, 4 min depuis l'hôtel, 210 ¥</text>
+  <text x="40" y="262" font-size="12" fill="#1c7c3d">🍽️ déjeuner à proximité : Ueno raconte</text>
+  <rect x="20" y="290" width="350" height="110" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <rect x="20" y="290" width="6" height="110" fill="#2f5fd0"/>
+  <text x="40" y="314" font-size="12" fill="#888">14:00 · 1h30</text>
+  <text x="40" y="334" font-size="14" font-weight="600" fill="#111">⛴️ Croisière baie de Tokyo</text>
+  <text x="40" y="354" font-size="12" fill="#555">Départ Hinode · Bus ligne 12, 300 ¥</text>
+  <text x="40" y="384" font-size="12" fill="#1c7c3d">🍽️ dîner à proximité : restaurants du port</text>
+  <rect x="20" y="412" width="350" height="60" rx="12" fill="#eef4ff"/>
+  <text x="36" y="438" font-size="13" font-weight="600" fill="#2f5fd0">💬 « Ajoute quelque chose pour l'enfant l'après-midi »</text>
+  <text x="36" y="458" font-size="12" fill="#2f5fd0">→ demander au chatbot</text>
+</svg>

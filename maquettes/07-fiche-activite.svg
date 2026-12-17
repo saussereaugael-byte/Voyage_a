@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="390" height="844" fill="#ffffff"/>
+  <rect x="0" y="0" width="390" height="220" fill="#cfd8e3"/>
+  <text x="195" y="120" font-size="44" text-anchor="middle">🏛️</text>
+  <text x="20" y="46" font-size="13" fill="#fff">9:41</text>
+  <text x="195" y="250" font-size="20" font-weight="700" fill="#111">Musée national de Tokyo</text>
+  <text x="20" y="276" font-size="13" fill="#777">Ueno, Tokyo · 🏛️ Musée · 👨‍👩‍👧 adapté aux enfants</text>
+  <text x="20" y="308" font-size="13" fill="#333">Le plus grand musée du Japon : samouraïs, estampes,</text>
+  <text x="20" y="326" font-size="13" fill="#333">céramiques et un jardin japonais adjacent.</text>
+  <rect x="20" y="344" width="110" height="30" rx="15" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="75" y="364" font-size="12" fill="#333" text-anchor="middle">⏱️ 2h30</text>
+  <rect x="140" y="344" width="120" height="30" rx="15" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="200" y="364" font-size="12" fill="#333" text-anchor="middle">🕘 Meilleur créneau : 9h–11h</text>
+  <text x="20" y="402" font-size="13" font-weight="700" fill="#111">💡 Préconisations</text>
+  <text x="20" y="422" font-size="12" fill="#333">• Audioguide enfant disponible · poussette acceptée</text>
+  <text x="20" y="440" font-size="12" fill="#333">• Prévoir une visite courte (1h) avec un enfant de 4 ans</text>
+  <text x="20" y="472" font-size="13" font-weight="700" fill="#111">➡️ Ensuite</text>
+  <rect x="20" y="480" width="350" height="46" rx="10" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="32" y="508" font-size="13" fill="#111">🌳 Parc d'Ueno — 5 min à pied, pique-nique possible</text>
+  <text x="20" y="550" font-size="13" font-weight="700" fill="#111">🍽️ Manger à proximité</text>
+  <text x="20" y="570" font-size="12" fill="#333">• Ueno-Yabu-Soba (soba, ~1 200 ¥) · 3 min</text>
+  <text x="20" y="588" font-size="12" fill="#333">• Restaurant du parc (menu enfant) · 5 min</text>
+  <text x="20" y="620" font-size="13" font-weight="700" fill="#111">🚇 Comment s'y rendre</text>
+  <text x="20" y="640" font-size="12" fill="#333">Métro ligne Ginza depuis Shinjuku : 4 min, 210 ¥</text>
+  <text x="20" y="658" font-size="12" fill="#333">Bus Toei ligne 12 : 300 ¥ (moins bondé avec poussette)</text>
+</svg>

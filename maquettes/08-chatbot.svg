@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="390" height="844" fill="#ffffff"/>
+  <text x="20" y="34" font-size="13" fill="#111">9:41</text>
+  <text x="195" y="72" font-size="20" font-weight="700" text-anchor="middle" fill="#111">Assistant voyage</text>
+  <text x="195" y="94" font-size="12" fill="#1c7c3d" text-anchor="middle">● en ligne — Tokyo, 12–19 avr.</text>
+  <rect x="20" y="120" width="250" height="56" rx="14" fill="#f0f1f3"/>
+  <text x="32" y="144" font-size="13" fill="#111">Bonjour ! Je peux ajuster ton planning :</text>
+  <text x="32" y="162" font-size="13" fill="#111">que veux-tu changer aujourd'hui ?</text>
+  <rect x="120" y="192" width="250" height="40" rx="14" fill="#111"/>
+  <text x="132" y="216" font-size="13" fill="#fff">Trop chargé mercredi, alléger la journée</text>
+  <rect x="20" y="248" width="270" height="74" rx="14" fill="#f0f1f3"/>
+  <text x="32" y="272" font-size="13" fill="#111">C'est noté 👍 Je déplace la croisière au</text>
+  <text x="32" y="290" font-size="13" fill="#111">samedi (beau temps prévu ☀️) et j'ajoute le</text>
+  <text x="32" y="308" font-size="13" fill="#111">parc d'Ueno mercredi après-midi (proche, calme).</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="20" y="340" width="160" height="30" rx="15" fill="#eef4ff"/><text x="100" y="360" fill="#2f5fd0">Plus d'activités enfants</text>
+    <rect x="190" y="340" width="180" height="30" rx="15" fill="#eef4ff"/><text x="280" y="360" fill="#2f5fd0">Changer un restaurant</text>
+    <rect x="20" y="380" width="170" height="30" rx="15" fill="#eef4ff"/><text x="105" y="400" fill="#2f5fd0">Voir la météo de jeudi</text>
+    <rect x="200" y="380" width="170" height="30" rx="15" fill="#eef4ff"/><text x="285" y="400" fill="#2f5fd0">Coûts des transports</text>
+  </g>
+  <rect x="20" y="740" width="280" height="44" rx="22" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="36" y="767" font-size="13" fill="#999">Ton message…</text>
+  <circle cx="330" cy="762" r="18" fill="#111"/>
+  <text x="330" y="768" font-size="14" fill="#fff" text-anchor="middle">➤</text>
+</svg>

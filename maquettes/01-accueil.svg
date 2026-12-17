@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="390" height="844" fill="#ffffff"/>
+  <text x="20" y="34" font-size="13" fill="#111">9:41</text>
+  <rect x="330" y="24" width="18" height="10" rx="2" fill="none" stroke="#111"/>
+  <rect x="350" y="27" width="3" height="4" fill="#111"/>
+  <text x="195" y="72" font-size="22" font-weight="700" text-anchor="middle" fill="#111">Mes voyages</text>
+  <rect x="20" y="92" width="110" height="32" rx="16" fill="#111"/>
+  <text x="75" y="113" font-size="13" fill="#fff" text-anchor="middle">À venir</text>
+  <rect x="140" y="92" width="100" height="32" rx="16" fill="#eee"/>
+  <text x="190" y="113" font-size="13" fill="#555" text-anchor="middle">Passés</text>
+  <rect x="250" y="92" width="120" height="32" rx="16" fill="#eee"/>
+  <text x="310" y="113" font-size="13" fill="#555" text-anchor="middle">Archivés</text>
+  <rect x="20" y="144" width="350" height="110" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="36" y="176" font-size="16" font-weight="600" fill="#111">🇯🇵 Tokyo</text>
+  <text x="36" y="198" font-size="13" fill="#555">12–19 avr. 2026 · Vol AF276</text>
+  <text x="36" y="218" font-size="13" fill="#555">2 adultes · 1 enfant (4 ans, marche)</text>
+  <rect x="270" y="160" width="84" height="24" rx="12" fill="#e7f6ec"/>
+  <text x="312" y="176" font-size="11" fill="#1c7c3d" text-anchor="middle">À venir</text>
+  <rect x="20" y="266" width="350" height="110" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="36" y="298" font-size="16" font-weight="600" fill="#111">🇮🇹 Rome</text>
+  <text x="36" y="320" font-size="13" fill="#555">2–8 juin 2026 · Vol VY1503</text>
+  <text x="36" y="340" font-size="13" fill="#555">2 adultes · Quartier Trastevere</text>
+  <rect x="270" y="282" width="84" height="24" rx="12" fill="#e7f6ec"/>
+  <text x="312" y="298" font-size="11" fill="#1c7c3d" text-anchor="middle">À venir</text>
+  <rect x="20" y="388" width="350" height="110" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="36" y="420" font-size="16" font-weight="600" fill="#111">🇵🇹 Lisbonne</text>
+  <text x="36" y="442" font-size="13" fill="#555">10–15 sept. 2025</text>
+  <rect x="270" y="404" width="84" height="24" rx="12" fill="#eee"/>
+  <text x="312" y="420" font-size="11" fill="#555" text-anchor="middle">Passé</text>
+  <circle cx="335" cy="770" r="30" fill="#111"/>
+  <text x="335" y="780" font-size="26" fill="#fff" text-anchor="middle">+</text>
+  <rect x="0" y="800" width="390" height="44" fill="#fafafa" stroke="#e3e5e8"/>
+  <text x="65" y="826" font-size="12" fill="#111" text-anchor="middle">Voyages</text>
+  <text x="195" y="826" font-size="12" fill="#999" text-anchor="middle">Chatbot</text>
+  <text x="325" y="826" font-size="12" fill="#999" text-anchor="middle">Profil</text>
+</svg>

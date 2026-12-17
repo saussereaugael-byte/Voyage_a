@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="390" height="844" fill="#ffffff"/>
+  <text x="20" y="34" font-size="13" fill="#111">9:41</text>
+  <text x="195" y="72" font-size="20" font-weight="700" text-anchor="middle" fill="#111">Tes thèmes — Tokyo</text>
+  <text x="195" y="96" font-size="13" fill="#777" text-anchor="middle">Le planning s'adapte à tes centres d'intérêt</text>
+  <g font-size="14" fill="#111">
+    <rect x="20" y="120" width="167" height="80" rx="12" fill="#111"/><text x="103" y="155" text-anchor="middle" fill="#fff" font-size="24">🏛️</text><text x="103" y="184" text-anchor="middle" fill="#fff">Musées</text>
+    <rect x="203" y="120" width="167" height="80" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/><text x="286" y="155" text-anchor="middle" font-size="24">🍜</text><text x="286" y="184" text-anchor="middle">Gastronomie</text>
+    <rect x="20" y="212" width="167" height="80" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/><text x="103" y="247" text-anchor="middle" font-size="24">🗼</text><text x="103" y="276" text-anchor="middle">Visites</text>
+    <rect x="203" y="212" width="167" height="80" rx="12" fill="#111"/><text x="286" y="247" text-anchor="middle" fill="#fff" font-size="24">⛴️</text><text x="286" y="276" text-anchor="middle" fill="#fff">Bateau</text>
+    <rect x="20" y="304" width="167" height="80" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/><text x="103" y="339" text-anchor="middle" font-size="24">🌳</text><text x="103" y="368" text-anchor="middle">Parcs &amp; nature</text>
+    <rect x="203" y="304" width="167" height="80" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/><text x="286" y="339" text-anchor="middle" font-size="24">🛍️</text><text x="286" y="368" text-anchor="middle">Shopping</text>
+    <rect x="20" y="396" width="167" height="80" rx="12" fill="#111"/><text x="103" y="431" text-anchor="middle" fill="#fff" font-size="24">👨‍👩‍👧</text><text x="103" y="460" text-anchor="middle" fill="#fff">Famille</text>
+    <rect x="203" y="396" width="167" height="80" rx="12" fill="#f6f7f9" stroke="#e3e5e8"/><text x="286" y="431" text-anchor="middle" font-size="24">🚴</text><text x="286" y="460" text-anchor="middle">Sport</text>
+  </g>
+  <rect x="20" y="510" width="350" height="50" rx="10" fill="#111"/>
+  <text x="195" y="542" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">Générer le planning (3 thèmes)</text>
+</svg>
