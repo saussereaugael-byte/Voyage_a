@@ -123,7 +123,7 @@ Quand une activité est préconisée, sa page affiche :
 
 | Besoin | Source envisagée |
 |---|---|
-| Horaires de vol | API de données de vol (ex. AviationStack, AeroDataBox) ou saisie manuelle |
+| Horaires de vol | **Hybride** : saisie manuelle (compagnie + n° de vol + date) enrichie si possible par une API de statut de vol en tier gratuit (OpenSky Network — gratuit, ~4 000 crédits/jour ; AviationStack ~100 req/mois ; AeroDataBox ~600 unités/mois). Aucune API gratuite et illimitée ne fournit d'horaires planifiés fiables (OAG/Cirium/FlightAware sont payants) |
 | Météo | API météo (ex. OpenWeatherMap, Météo-France) |
 | Transports locaux & prix | Données ouvertes des réseaux de transport des villes (GTFS) + estimation de tarifs |
 | Lieux, activités, restaurants, images | API de lieux (ex. Google Places, OpenStreetMap + Overpass, Foursquare) |
