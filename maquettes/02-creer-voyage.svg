@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="390" height="844" fill="#ffffff"/>
+  <text x="20" y="34" font-size="13" fill="#111">9:41</text>
+  <text x="195" y="72" font-size="20" font-weight="700" text-anchor="middle" fill="#111">Nouveau voyage</text>
+  <text x="20" y="112" font-size="12" font-weight="600" fill="#888">VOL</text>
+  <rect x="20" y="120" width="350" height="44" rx="8" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="32" y="147" font-size="14" fill="#999">Compagnie + n° de vol (ex. AF276)</text>
+  <rect x="20" y="172" width="350" height="44" rx="8" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="32" y="199" font-size="14" fill="#999">Destination (ville / aéroport)</text>
+  <rect x="20" y="224" width="170" height="44" rx="8" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="32" y="251" font-size="14" fill="#999">Date aller</text>
+  <rect x="200" y="224" width="170" height="44" rx="8" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="212" y="251" font-size="14" fill="#999">Date retour</text>
+  <rect x="20" y="276" width="350" height="44" rx="8" fill="#eef4ff" stroke="#c9dcff"/>
+  <text x="32" y="303" font-size="14" fill="#2f5fd0">Horaires de vol récupérés : aller 10:35 → 18:20</text>
+  <text x="20" y="348" font-size="12" font-weight="600" fill="#888">VOYAGEURS</text>
+  <rect x="20" y="356" width="350" height="44" rx="8" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="32" y="383" font-size="14" fill="#999">Nombre de voyageurs (adultes)</text>
+  <rect x="20" y="408" width="170" height="44" rx="8" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="32" y="435" font-size="14" fill="#999">Enfants (nb)</text>
+  <rect x="200" y="408" width="170" height="44" rx="8" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="212" y="435" font-size="14" fill="#999">Âge de chaque enfant</text>
+  <rect x="20" y="460" width="350" height="44" rx="8" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="32" y="487" font-size="14" fill="#999">Enfant marche ? (oui / non — poussette)</text>
+  <text x="20" y="532" font-size="12" font-weight="600" fill="#888">SÉJOUR</text>
+  <rect x="20" y="540" width="350" height="44" rx="8" fill="#f6f7f9" stroke="#e3e5e8"/>
+  <text x="32" y="567" font-size="14" fill="#999">Quartier de séjour (ex. Shinjuku, Tokyo)</text>
+  <rect x="20" y="620" width="350" height="50" rx="10" fill="#111"/>
+  <text x="195" y="652" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">Créer le voyage</text>
+</svg>
