@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { supabase } from '../../../../lib/supabase';
 import { nearbyMuseums, nearbyRestaurants, type Place } from '../../../../lib/places';
@@ -94,7 +94,12 @@ export default function ActivityScreen() {
             <Text style={{ color: '#999' }}>Restaurants non trouvés pour le moment.</Text>
           ) : (
             restaurants.map((r) => (
-              <Text key={r.id}>• {r.name}</Text>
+              <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {r.photoUrl ? (
+                  <Image source={{ uri: r.photoUrl }} style={{ width: 44, height: 44, borderRadius: 8 }} />
+                ) : null}
+                <Text style={{ flex: 1 }}>• {r.name}</Text>
+              </View>
             ))
           )}
         </Section>
