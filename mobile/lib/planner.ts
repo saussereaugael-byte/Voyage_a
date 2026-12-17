@@ -67,6 +67,7 @@ const TEMPLATES: Record<Theme, ActivityTemplate[]> = {
 
 export interface PlanningDraft {
   day_index: number;
+  theme: Theme;
   start_time: string;
   duration_min: number;
   title: string;
@@ -76,7 +77,7 @@ export interface PlanningDraft {
   notes: string;
 }
 
-function tripDays(trip: Trip): string[] {
+export function tripDays(trip: Trip): string[] {
   if (!trip.departure_datetime) return [];
   const start = new Date(trip.departure_datetime);
   const end = trip.return_departure_datetime ? new Date(trip.return_departure_datetime) : start;
@@ -95,7 +96,7 @@ function tripDays(trip: Trip): string[] {
 export function generatePlanning(
   trip: Trip,
   travelers: Traveler[],
-  themes: Theme[],
+  dayThemes: Record<number, Theme[]>,
   forecast: DayForecast[] | null
 ): PlanningDraft[] {
   const days = tripDays(trip);
@@ -106,15 +107,19 @@ export function generatePlanning(
   days.forEach((day, dayIndex) => {
     const meteo = forecast?.find((f) => f.date === day);
     const rainy = (meteo?.precipProb ?? 0) >= 50; // RN-05
-    const dayThemes = [...themes];
-    if (hasKids && !dayThemes.includes('famille')) dayThemes.push('famille');
+    const dayThemesList = dayThemes[dayIndex]?.length
+      ? [...dayThemes[dayIndex]]
+      : hasKids
+        ? ['famille' as Theme]
+        : ['visite' as Theme];
 
     slots.forEach((slot, slotIndex) => {
-      const theme = dayThemes[(dayIndex + slotIndex) % dayThemes.length];
+      const theme = dayThemesList[slotIndex % dayThemesList.length];
       const pool = TEMPLATES[theme].filter((t) => (rainy ? t.indoor : true));
       const tpl = (pool.length ? pool : TEMPLATES[theme])[(dayIndex + slotIndex) % (pool.length ? pool.length : TEMPLATES[theme].length)];
       items.push({
         day_index: dayIndex,
+        theme,
         start_time: slot,
         duration_min: tpl.durationMin,
         title: `${tpl.title} — ${trip.destination}`,

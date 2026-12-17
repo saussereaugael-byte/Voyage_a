@@ -63,11 +63,21 @@ create table if not exists public.activities (
   created_at timestamptz not null default now()
 );
 
+-- Thèmes choisis par jour (la table "themes" par séjour est remplacée par day_themes)
+create table if not exists public.day_themes (
+  id uuid primary key default gen_random_uuid(),
+  trip_id uuid not null references public.trips (id) on delete cascade,
+  day_index integer not null,
+  theme theme_type not null,
+  unique (trip_id, day_index, theme)
+);
+
 create table if not exists public.planning_items (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references public.trips (id) on delete cascade,
   activity_id uuid references public.activities (id) on delete set null,
   day_index integer not null,
+  theme theme_type,
   start_time time,
   duration_min integer,
   title text not null,
@@ -118,6 +128,7 @@ alter table public.profiles enable row level security;
 alter table public.trips enable row level security;
 alter table public.travelers enable row level security;
 alter table public.themes enable row level security;
+alter table public.day_themes enable row level security;
 alter table public.activities enable row level security;
 alter table public.planning_items enable row level security;
 alter table public.chat_messages enable row level security;
@@ -133,6 +144,10 @@ create policy "travelers: via trip" on public.travelers
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
 create policy "themes: via trip" on public.themes
+  for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
+  with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
+
+create policy "day_themes: via trip" on public.day_themes
   for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
