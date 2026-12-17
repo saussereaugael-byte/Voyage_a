@@ -4,10 +4,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 import type { Trip } from '../../../lib/types';
+import { THEMES, type Theme } from '../../../lib/planner';
 
 interface PlanningItem {
   id: string;
   day_index: number;
+  theme: Theme | null;
   start_time: string | null;
   duration_min: number | null;
   title: string;
@@ -77,7 +79,9 @@ export default function PlanningScreen() {
                 <Text style={{ fontSize: 12, color: '#888' }}>
                   {i.start_time ?? '--:--'} · {i.duration_min ?? '?'} min
                 </Text>
-                <Text style={{ fontWeight: '600' }}>{i.title}</Text>
+                <Text style={{ fontWeight: '600' }}>
+                  {i.theme ? `${THEMES.find((t) => t.key === i.theme)?.emoji ?? ''} ` : ''}{i.title}
+                </Text>
                 <Text style={{ fontSize: 12, color: '#555' }}>
                   {i.transport_mode ?? ''} {i.transport_price ? `· ${i.transport_price} ¥` : ''}
                 </Text>
