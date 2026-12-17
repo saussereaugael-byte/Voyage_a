@@ -1,9 +1,35 @@
+import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
+import { AuthProvider, useAuth } from '../lib/auth';
+import LoginScreen from './login';
 
-export default function RootLayout() {
+function Root() {
+  const { session, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
+  if (!session) {
+    return <LoginScreen />;
+  }
+
   return (
     <Stack screenOptions={{ headerTitle: 'Voyage_a' }}>
       <Stack.Screen name="index" options={{ title: 'Mes voyages' }} />
+      <Stack.Screen name="new-trip" options={{ title: 'Nouveau voyage' }} />
     </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <Root />
+    </AuthProvider>
   );
 }
