@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Voyage_a",
+    "slug": "voyage-a",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "voyagea",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.voyagea.app"
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
