@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 import type { Trip } from '../../../lib/types';
 
@@ -17,6 +18,7 @@ interface PlanningItem {
 
 export default function PlanningScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [items, setItems] = useState<PlanningItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +69,11 @@ export default function PlanningScreen() {
           {items
             .filter((i) => i.day_index === dayIndex)
             .map((i) => (
-              <View key={i.id} style={{ borderLeftWidth: 3, borderLeftColor: '#2f5fd0', paddingLeft: 10, gap: 2 }}>
+              <Pressable
+                key={i.id}
+                onPress={() => router.push(`/trip/${id}/activity/${i.id}`)}
+                style={{ borderLeftWidth: 3, borderLeftColor: '#2f5fd0', paddingLeft: 10, gap: 2 }}
+              >
                 <Text style={{ fontSize: 12, color: '#888' }}>
                   {i.start_time ?? '--:--'} · {i.duration_min ?? '?'} min
                 </Text>
@@ -76,7 +82,7 @@ export default function PlanningScreen() {
                   {i.transport_mode ?? ''} {i.transport_price ? `· ${i.transport_price} ¥` : ''}
                 </Text>
                 {i.notes ? <Text style={{ fontSize: 12, color: '#8a6d1a' }}>{i.notes}</Text> : null}
-              </View>
+              </Pressable>
             ))}
         </View>
       )}
