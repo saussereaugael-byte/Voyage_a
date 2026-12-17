@@ -100,6 +100,9 @@ create table if not exists public.chat_messages (
 -- Valeur par défaut user_id = utilisateur connecté (bases existantes)
 alter table public.trips alter column user_id set default auth.uid();
 
+-- Ajout de la colonne theme sur planning_items (bases existantes)
+alter table public.planning_items add column if not exists theme theme_type;
+
 -- Création automatique du profil à l'inscription (auth.users -> profiles)
 create or replace function public.handle_new_user()
 returns trigger
