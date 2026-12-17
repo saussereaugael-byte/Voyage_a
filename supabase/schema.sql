@@ -87,6 +87,29 @@ create table if not exists public.chat_messages (
   created_at timestamptz not null default now()
 );
 
+-- Création automatique du profil à l'inscription (auth.users -> profiles)
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+as $$
+begin
+  insert into public.profiles (id, email, display_name)
+  values (new.id, new.email, new.raw_user_meta_data ->> 'display_name');
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- rattrapage pour les comptes existants
+insert into public.profiles (id, email)
+select id, email from auth.users
+on conflict (id) do nothing;
+
 -- Row Level Security : chaque utilisateur ne voit que ses données
 alter table public.profiles enable row level security;
 alter table public.trips enable row level security;
