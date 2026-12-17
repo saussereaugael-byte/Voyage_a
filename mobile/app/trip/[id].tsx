@@ -10,6 +10,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import type { Trip, Traveler } from '../../lib/types';
+import { fetchForecast, weatherEmoji, type DayForecast } from '../../lib/weather';
 
 const TRAJET_AEROPORT_MIN = 45; // estimation par défaut, affinée plus tard avec les données transport
 const MARGE_ENREGISTREMENT_H = 3; // vol international (RN-03)
@@ -34,6 +35,7 @@ export default function TripDetailScreen() {
   const router = useRouter();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [travelers, setTravelers] = useState<Traveler[]>([]);
+  const [forecast, setForecast] = useState<DayForecast[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -42,6 +44,10 @@ export default function TripDetailScreen() {
     const { data: t } = await supabase.from('travelers').select('*').eq('trip_id', id);
     if (t) setTravelers(t as Traveler[]);
     setLoading(false);
+    if (data) {
+      const f = await fetchForecast(data.destination, data.departure_datetime, data.return_departure_datetime);
+      setForecast(f);
+    }
   }, [id]);
 
   useEffect(() => {
@@ -109,6 +115,27 @@ export default function TripDetailScreen() {
           {kids.length ? ` · ${kids.length} enfant(s) (${kids.map((k) => `${k.age} ans${k.walks === false ? ', poussette' : ''}`).join(', ')})` : ''}
         </Text>
       </View>
+
+      {forecast ? (
+        <View style={card}>
+          <Text style={cardTitle}>🌤️ Météo — {trip.destination}</Text>
+          {forecast.map((f) => (
+            <View key={f.date} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ width: 76, color: '#555', fontSize: 13 }}>
+                {new Date(f.date).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' })}
+              </Text>
+              <Text style={{ fontSize: 16 }}>{weatherEmoji(f.weatherCode)}</Text>
+              <Text style={{ fontSize: 13 }}>{f.tMin}° / {f.tMax}°</Text>
+              <Text style={{ fontSize: 13, color: f.precipProb >= 50 ? '#8a6d1a' : '#555' }}>
+                🌧️ {f.precipProb}%
+              </Text>
+            </View>
+          ))}
+          {forecast.some((f) => f.precipProb >= 50) ? (
+            <Text style={{ color: '#8a6d1a', fontSize: 12 }}>☔ Pluie prévue : activités couvertes privilégiées ces jours-là (RN-05)</Text>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={card}>
         <Text style={cardTitle}>🛬 Arrivée</Text>
