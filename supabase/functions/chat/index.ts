@@ -49,7 +49,7 @@ Réponds UNIQUEMENT en JSON : { "reply": string, "planning"?: array }.`;
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${MISTRAL_API_KEY}` },
       body: JSON.stringify({
-        model: 'mistral-large-4-0',
+        model: 'mistral-large-latest',
         messages: [
           { role: 'system', content: systemPrompt },
           ...(history ?? []).reverse().map((m) => ({ role: m.role, content: m.content })),
@@ -59,10 +59,19 @@ Réponds UNIQUEMENT en JSON : { "reply": string, "planning"?: array }.`;
         temperature: 0.3,
       }),
     });
-    if (!res.ok) throw new Error(`Mistral ${res.status}`);
+    if (!res.ok) {
+      const detail = await res.text();
+      throw new Error(`Mistral ${res.status}: ${detail.slice(0, 200)}`);
+    }
     const completion = await res.json();
-    const parsed = JSON.parse(completion.choices[0].message.content);
-    const reply: string = parsed.reply ?? 'Désolé, je n’ai pas compris.';
+    const raw: string = completion.choices?.[0]?.message?.content ?? '';
+    let parsed: { reply?: string; planning?: unknown };
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = { reply: raw || 'Désolé, je n’ai pas compris.' };
+    }
+    const reply: string = typeof parsed.reply === 'string' && parsed.reply ? parsed.reply : 'Désolé, je n’ai pas compris.';
     let planningChange = null;
 
     if (Array.isArray(parsed.planning) && parsed.planning.length > 0) {
