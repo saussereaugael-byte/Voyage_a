@@ -77,6 +77,13 @@ export interface PlanningDraft {
   notes: string;
 }
 
+export function toLocalDateStr(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function tripDays(trip: Trip): string[] {
   if (!trip.departure_datetime) return [];
   const start = new Date(trip.departure_datetime);
@@ -87,7 +94,7 @@ export function tripDays(trip: Trip): string[] {
   const last = new Date(end);
   last.setHours(0, 0, 0, 0);
   while (cur <= last) {
-    days.push(cur.toISOString().slice(0, 10));
+    days.push(toLocalDateStr(cur));
     cur.setDate(cur.getDate() + 1);
   }
   return days;
