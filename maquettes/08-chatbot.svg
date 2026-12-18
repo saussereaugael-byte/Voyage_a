@@ -2,24 +2,34 @@
   <rect width="390" height="844" fill="#ffffff"/>
   <text x="20" y="34" font-size="13" fill="#111">9:41</text>
   <text x="195" y="72" font-size="20" font-weight="700" text-anchor="middle" fill="#111">Assistant voyage</text>
-  <text x="195" y="94" font-size="12" fill="#1c7c3d" text-anchor="middle">● en ligne — Tokyo, 12–19 avr.</text>
-  <rect x="20" y="120" width="250" height="56" rx="14" fill="#f0f1f3"/>
-  <text x="32" y="144" font-size="13" fill="#111">Bonjour ! Je peux ajuster ton planning :</text>
-  <text x="32" y="162" font-size="13" fill="#111">que veux-tu changer aujourd'hui ?</text>
-  <rect x="120" y="192" width="250" height="40" rx="14" fill="#111"/>
-  <text x="132" y="216" font-size="13" fill="#fff">Trop chargé mercredi, alléger la journée</text>
-  <rect x="20" y="248" width="270" height="74" rx="14" fill="#f0f1f3"/>
-  <text x="32" y="272" font-size="13" fill="#111">C'est noté 👍 Je déplace la croisière au</text>
-  <text x="32" y="290" font-size="13" fill="#111">samedi (beau temps prévu ☀️) et j'ajoute le</text>
-  <text x="32" y="308" font-size="13" fill="#111">parc d'Ueno mercredi après-midi (proche, calme).</text>
+  <text x="195" y="94" font-size="12" fill="#1c7c3d" text-anchor="middle">● Actions concrètes — Tokyo, 12–19 avr.</text>
+  <rect x="20" y="116" width="350" height="42" rx="12" fill="#eaf1ff"/>
+  <text x="195" y="142" font-size="13" font-weight="600" text-anchor="middle" fill="#2f5fd0">🧭 Ouvrir le portail de suggestions</text>
+  <rect x="120" y="180" width="250" height="40" rx="14" fill="#111"/>
+  <text x="132" y="205" font-size="13" fill="#fff">Trop chargé mercredi, alléger la journée</text>
+  <rect x="20" y="236" width="350" height="118" rx="14" fill="#f0f1f3"/>
+  <text x="32" y="262" font-size="13" fill="#111">Je te propose de déplacer la croisière au samedi</text>
+  <text x="32" y="281" font-size="13" fill="#111">et de remplacer une visite par un musée couvert.</text>
+  <rect x="32" y="296" width="326" height="44" rx="9" fill="#fff7e0"/>
+  <text x="44" y="315" font-size="11" fill="#765b12">📝 2 modifications proposées</text>
+  <text x="44" y="331" font-size="11" fill="#765b12">Aucun changement appliqué pour le moment.</text>
+  <rect x="20" y="370" width="350" height="42" rx="10" fill="#111"/>
+  <text x="195" y="396" font-size="13" font-weight="600" text-anchor="middle" fill="#fff">✓ Appliquer les modifications</text>
+  <rect x="20" y="428" width="350" height="142" rx="14" fill="#f0f1f3"/>
+  <text x="32" y="454" font-size="13" fill="#111">J’ai trouvé ces restaurants près du logement :</text>
+  <rect x="32" y="468" width="326" height="88" rx="10" fill="#fff"/>
+  <text x="44" y="491" font-size="14" font-weight="700" fill="#111">🍜 Restaurant nommé · ★ 4,8</text>
+  <text x="44" y="511" font-size="11" fill="#555">📍 Adresse · 🕘 Horaires · €€</text>
+  <text x="44" y="530" font-size="11" fill="#2f5fd0">📚 Google Places + OpenStreetMap</text>
+  <text x="44" y="548" font-size="11" fill="#111">＋ Ajouter au planning   ☆ Enregistrer</text>
   <g font-size="12" text-anchor="middle">
-    <rect x="20" y="340" width="160" height="30" rx="15" fill="#eef4ff"/><text x="100" y="360" fill="#2f5fd0">Plus d'activités enfants</text>
-    <rect x="190" y="340" width="180" height="30" rx="15" fill="#eef4ff"/><text x="280" y="360" fill="#2f5fd0">Changer un restaurant</text>
-    <rect x="20" y="380" width="170" height="30" rx="15" fill="#eef4ff"/><text x="105" y="400" fill="#2f5fd0">Voir la météo de jeudi</text>
-    <rect x="200" y="380" width="170" height="30" rx="15" fill="#eef4ff"/><text x="285" y="400" fill="#2f5fd0">Coûts des transports</text>
+    <rect x="20" y="590" width="160" height="32" rx="16" fill="#eef4ff"/><text x="100" y="611" fill="#2f5fd0">🍽️ Restaurants</text>
+    <rect x="190" y="590" width="180" height="32" rx="16" fill="#eef4ff"/><text x="280" y="611" fill="#2f5fd0">🎯 Idées du voyage</text>
+    <rect x="20" y="632" width="170" height="32" rx="16" fill="#eef4ff"/><text x="105" y="653" fill="#2f5fd0">🏛️ Musées</text>
+    <rect x="200" y="632" width="170" height="32" rx="16" fill="#eef4ff"/><text x="285" y="653" fill="#2f5fd0">🗓️ Alléger</text>
   </g>
   <rect x="20" y="740" width="280" height="44" rx="22" fill="#f6f7f9" stroke="#e3e5e8"/>
-  <text x="36" y="767" font-size="13" fill="#999">Ton message…</text>
+  <text x="36" y="767" font-size="13" fill="#999">Un restaurant, une idée, un changement…</text>
   <circle cx="330" cy="762" r="18" fill="#111"/>
   <text x="330" y="768" font-size="14" fill="#fff" text-anchor="middle">➤</text>
 </svg>

@@ -4,7 +4,7 @@
 | | |
 |---|---|
 | **Projet** | Voyage_a |
-| **Version du document** | 1.2 |
+| **Version du document** | 1.3 |
 | **Statut** | Brouillon |
 | **Licence** | MIT |
 
@@ -79,11 +79,19 @@ Quand une activité est préconisée, sa page affiche :
 - les **prix des transports en commun** pour s'y rendre.
 
 ### 2.7 Chatbot IA et adaptation du planning
-- Un **chatbot IA** intégré permet à l'utilisateur de faire ses retours en langage naturel (« trop chargé le mardi », « on veut plus de musées », « les enfants n'aiment pas marcher », « pluie prévue jeudi »…).
-- Le planificateur **adapte le planning en fonction des retours** de l'utilisateur (déplacement, remplacement ou suppression d'activités, ajustement des horaires).
-- Le chatbot peut aussi répondre aux questions sur le voyage (météo, transports, horaires).
+- Un **chatbot IA** intégré permet à l'utilisateur de demander des idées, de rechercher des restaurants ou activités à proximité et de faire des retours en langage naturel (« trop chargé le mardi », « on veut plus de musées », « les enfants n'aiment pas marcher »…).
+- Chaque réponse propose des **actions utilisables** : consulter une fiche, ouvrir le portail, enregistrer une idée, choisir un créneau ou appliquer une modification.
+- Les modifications sont des opérations ciblées (ajout, déplacement, remplacement ou suppression). Elles sont présentées comme des propositions et ne sont appliquées qu'après validation explicite de l'utilisateur.
+- Le chatbot répond aussi aux questions sur le voyage (météo, transports, horaires) sans modifier les vols, les dates ou les voyageurs.
 
-### 2.8 Gestion de l'historique des voyages
+### 2.8 Portail de suggestions documentées
+- Un portail relié à chaque voyage présente des **lieux nommés** correspondant à sa destination, son quartier, ses dates, ses voyageurs et ses thèmes.
+- Les recherches combinent **Google Places et OpenStreetMap** dans un rayon de 5 km, avec déduplication des résultats.
+- Chaque fiche indique sa source et, lorsque disponible : description, raison de la recommandation, adresse, coordonnées, durée conseillée, horaires, note, nombre d'avis, niveau de prix, site officiel et lien cartographique.
+- L'utilisateur peut filtrer par thème et par statut, enregistrer ou masquer une suggestion, puis l'ajouter transactionnellement au planning à un jour et une heure choisis.
+- Les suggestions rédigées par Mistral AI sont distinguées des fiches sourcées et portent la mention « informations à vérifier ».
+
+### 2.9 Gestion de l'historique des voyages
 - Les voyages sont **historisés**.
 - L'utilisateur peut consulter ses voyages **passés** et **à venir**.
 - Il peut **ajouter un nouveau voyage** à planifier.
@@ -101,8 +109,9 @@ Quand une activité est préconisée, sa page affiche :
 5. **Thèmes** : sélection des centres d'intérêt.
 6. **Planning** : planning jour par jour généré (météo + thèmes + contraintes voyageurs).
 7. **Détail activité** : fiche complète (image, texte, durée, enchaînement, restaurants, accès, prix transports).
-8. **Chatbot** : ajustements du planning par conversation.
-9. **Historique** : consultation, ajout, suppression (avortés), archivage.
+8. **Chatbot** : recherches, suggestions et ajustements du planning avec actions et validation.
+9. **Suggestions** : portail de lieux nommés et documentés, enregistrables et ajoutables au planning.
+10. **Historique** : consultation, ajout, suppression (avortés), archivage.
 
 ---
 
@@ -126,7 +135,7 @@ Quand une activité est préconisée, sa page affiche :
 | Horaires de vol | **Hybride** : saisie manuelle (compagnie + n° de vol + date) enrichie si possible par une API de statut de vol en tier gratuit (OpenSky Network — gratuit, ~4 000 crédits/jour ; AviationStack ~100 req/mois ; AeroDataBox ~600 unités/mois). Aucune API gratuite et illimitée ne fournit d'horaires planifiés fiables (OAG/Cirium/FlightAware sont payants) |
 | Météo | API météo (ex. OpenWeatherMap, Météo-France) |
 | Transports locaux & prix | Données ouvertes des réseaux de transport des villes (GTFS) + estimation de tarifs |
-| Lieux, activités, restaurants, images | API de lieux (ex. Google Places, OpenStreetMap + Overpass, Foursquare) |
+| Lieux, activités, restaurants, images | **Google Places API (New)** + **OpenStreetMap / Overpass** en complément, avec source conservée |
 | Chatbot IA | Modèle de langage (Mistral AI) avec contexte du voyage |
 | Stockage | Base de données + stockage des images ; comptes utilisateurs |
 
@@ -138,7 +147,7 @@ Le socle doit rester **léger et simple à maintenir**, sans serveur dédié à 
 
 - **Application mobile** : **Expo / React Native** (un seul codebase JS/TS déployé sur iOS et Android).
 - **Backend as a Service** : **Supabase** — authentification, base de données PostgreSQL (voyages, plannings, activités, historique) et stockage des images. Aucun backend custom.
-- **Fonctions serverless légères** : **Edge Functions Supabase**, utilisées uniquement pour le moteur de planification (règles météo + thèmes + contraintes voyageurs) et l'appel au LLM du chatbot.
+- **Fonctions serverless légères** : **Edge Functions Supabase** pour le moteur de planification, l'appel au LLM, la recherche Google Places / OpenStreetMap et la documentation des suggestions.
 - **Services externes** : vol, météo, lieux, transports (voir §5).
 
 ---
@@ -160,5 +169,7 @@ Le socle doit rester **léger et simple à maintenir**, sans serveur dédié à 
 - L'application propose aussi un itinéraire de départ adapté (mode, heure de départ du logement, coût) à partir de l'heure de décollage et du quartier.
 - La météo de la destination s'affiche pour chaque jour du voyage et influence le planning généré.
 - Chaque activité proposée dispose d'une fiche complète (image, texte, durée, enchaînement, restaurants à proximité, accès, prix des transports).
-- Le chatbot modifie le planning de manière cohérente après un retour utilisateur explicite.
+- Le chatbot propose des actions concrètes et ne modifie le planning qu'après validation explicite d'opérations ciblées.
+- L'utilisateur peut rechercher un restaurant ou une activité nommée à proximité et consulter sa source et ses informations pratiques.
+- Le portail propose des suggestions reliées au voyage, enregistrables et ajoutables à un créneau choisi.
 - Les voyages peuvent être ajoutés, consultés (passés/à venir), supprimés (avortés) et archivés.

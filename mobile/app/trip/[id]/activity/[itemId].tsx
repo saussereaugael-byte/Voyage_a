@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../../../lib/supabase';
 import { nearbyMuseums, nearbyRestaurants, type Place } from '../../../../lib/places';
 import type { Trip } from '../../../../lib/types';
 
+interface ActivityDetails {
+  id: string;
+  title: string;
+  description: string | null;
+  image_url: string | null;
+  tips: string | null;
+}
+
 interface PlanningItem {
   id: string;
   trip_id: string;
+  activity_id: string | null;
+  activities: ActivityDetails | null;
   day_index: number;
   start_time: string | null;
   duration_min: number | null;
@@ -21,6 +31,7 @@ interface PlanningItem {
 
 export default function ActivityScreen() {
   const { id, itemId } = useLocalSearchParams<{ id: string; itemId: string }>();
+  const router = useRouter();
   const [item, setItem] = useState<PlanningItem | null>(null);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [next, setNext] = useState<PlanningItem | null>(null);
@@ -29,7 +40,7 @@ export default function ActivityScreen() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const { data: it } = await supabase.from('planning_items').select('*').eq('id', itemId).single();
+    const { data: it } = await supabase.from('planning_items').select('*, activities(*)').eq('id', itemId).single();
     if (it) setItem(it as PlanningItem);
     const { data: t } = await supabase.from('trips').select('*').eq('id', id).single();
     if (t) setTrip(t as Trip);
@@ -65,10 +76,14 @@ export default function ActivityScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ backgroundColor: '#fff' }}>
-      <View style={{ height: 180, backgroundColor: '#cfd8e3', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 56 }}>🎯</Text>
-        <Text style={{ color: '#445', fontSize: 12 }}>image de l'activité (à brancher sur un fournisseur d'images)</Text>
-      </View>
+      {item.activities?.image_url ? (
+        <Image source={{ uri: item.activities.image_url }} style={{ width: '100%', height: 180 }} resizeMode="cover" />
+      ) : (
+        <View style={{ height: 180, backgroundColor: '#cfd8e3', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 56 }}>🎯</Text>
+          <Text style={{ color: '#445', fontSize: 12 }}>Activité du planning</Text>
+        </View>
+      )}
       <View style={{ padding: 16, gap: 14 }}>
         <View>
           <Text style={{ fontSize: 20, fontWeight: '700' }}>{item.title}</Text>
@@ -80,9 +95,13 @@ export default function ActivityScreen() {
           <View style={chip}><Text>🕘 {item.start_time ?? '--:--'}</Text></View>
         </View>
 
-        <Section title="💡 Préconisations">
+        <Section title="💡 Présentation et préconisations">
+          {item.activities?.description ? <Text style={{ lineHeight: 20 }}>{item.activities.description}</Text> : null}
+          {item.activities?.tips ? <Text style={{ color: '#40506a', lineHeight: 20 }}>{item.activities.tips}</Text> : null}
           {item.notes ? <Text style={{ color: '#8a6d1a' }}>{item.notes}</Text> : null}
-          <Text>Activité adaptée aux thèmes choisis ; vérifier l'ouverture à l'horaire prévu.</Text>
+          {!item.activities?.description && !item.activities?.tips ? (
+            <Text>Idée de planning à préciser avec un lieu nommé ; vérifie l'ouverture à l'horaire prévu.</Text>
+          ) : null}
         </Section>
 
         <Section title="➡️ Ensuite">
@@ -102,6 +121,13 @@ export default function ActivityScreen() {
               </View>
             ))
           )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/trip/${id}/suggestions?theme=gastronomie`)}
+            style={{ alignSelf: 'flex-start', backgroundColor: '#eaf1ff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginTop: 4 }}
+          >
+            <Text style={{ color: '#2f5fd0', fontSize: 12, fontWeight: '600' }}>⌕ Rechercher et enregistrer un restaurant</Text>
+          </Pressable>
         </Section>
 
         <Section title="🚇 Comment s'y rendre">
@@ -112,13 +138,17 @@ export default function ActivityScreen() {
           </Text>
         </Section>
 
-        {museums.length > 0 ? (
-          <Section title="🏛️ À voir aussi à proximité">
-            {museums.map((m) => (
-              <Text key={m.id}>• {m.name}</Text>
-            ))}
-          </Section>
-        ) : null}
+        <Section title="🏛️ À voir aussi à proximité">
+          {museums.length === 0 ? <Text style={{ color: '#999' }}>Aucun musée trouvé pour le moment.</Text> : null}
+          {museums.map((museum) => <Text key={museum.id}>• {museum.name}</Text>)}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/trip/${id}/suggestions?theme=musee`)}
+            style={{ alignSelf: 'flex-start', backgroundColor: '#eaf1ff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginTop: 4 }}
+          >
+            <Text style={{ color: '#2f5fd0', fontSize: 12, fontWeight: '600' }}>⌕ Voir des suggestions documentées</Text>
+          </Pressable>
+        </Section>
       </View>
     </ScrollView>
   );

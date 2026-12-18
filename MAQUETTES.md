@@ -12,10 +12,11 @@ Format : cadre mobile 390×844. Navigation commune : barre d'onglets **Voyages /
 | 5 | **Thèmes** | [`05-themes.svg`](maquettes/05-themes.svg) | Grille de thèmes sélectionnables (musées, gastronomie, visites, bateau, parcs, shopping, famille, sport) + génération du planning |
 | 6 | **Planning** | [`06-planning.svg`](maquettes/06-planning.svg) | Sélecteur de jours, timeline des activités (horaire, durée, accès + prix transport, resto à proximité), raccourci vers le chatbot |
 | 7 | **Fiche activité** | [`07-fiche-activite.svg`](maquettes/07-fiche-activite.svg) | Image, description, durée, préconisations, « ensuite », restaurants à proximité, itinéraire + prix des transports en commun |
-| 8 | **Chatbot IA** | [`08-chatbot.svg`](maquettes/08-chatbot.svg) | Conversation en langage naturel, suggestions rapides ; chaque retour modifie le planning (ex. « trop chargé mercredi ») |
+| 8 | **Chatbot IA** | [`08-chatbot.svg`](maquettes/08-chatbot.svg) | Recherches et suggestions rapides, cartes d'actions, proposition de modification du planning à valider explicitement |
+| 9 | **Portail de suggestions** | [`09-suggestions.svg`](maquettes/09-suggestions.svg) | Recherche Google Places + OpenStreetMap, filtres par thème/statut, fiches nommées et sourcées, enregistrement et ajout à un créneau |
 
 ## Parcours maqueté
 
-`Accueil → Nouveau voyage → Arrivée & départ → Météo → Thèmes → Planning → Fiche activité ⇄ Chatbot`
+`Accueil → Nouveau voyage → Arrivée & départ → Météo → Thèmes → Planning → Fiche activité ⇄ Chatbot ⇄ Suggestions`
 
 Gestion de l'historique (supprimer un voyage avorté, archiver un voyage ancien) : actions sur les cartes de l'écran d'accueil (balayer ou menu « … » de chaque carte) — à détailler à l'itération suivante.

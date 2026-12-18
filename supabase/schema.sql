@@ -88,14 +88,49 @@ create table if not exists public.planning_items (
   notes text
 );
 
+create table if not exists public.suggestions (
+  id uuid primary key default gen_random_uuid(),
+  trip_id uuid not null references public.trips (id) on delete cascade,
+  planning_item_id uuid references public.planning_items (id) on delete set null,
+  place_id text,
+  dedupe_key text not null,
+  theme theme_type not null,
+  title text not null,
+  description text not null default '',
+  reason text not null default '',
+  address text,
+  lat double precision,
+  lng double precision,
+  duration_min integer,
+  price_estimate text,
+  price_level text,
+  opening_hours text,
+  rating numeric,
+  rating_count integer,
+  image_url text,
+  source_name text not null,
+  source_url text,
+  external_url text,
+  ai_documented boolean not null default false,
+  status text not null default 'proposee' check (status in ('proposee', 'enregistree', 'ignoree', 'ajoutee')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (trip_id, dedupe_key)
+);
+
+create index if not exists suggestions_trip_status_idx on public.suggestions (trip_id, status, created_at desc);
+
 create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references public.trips (id) on delete cascade,
   role chat_role not null,
   content text not null,
   planning_change jsonb,
+  actions jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
+
+alter table public.chat_messages add column if not exists actions jsonb not null default '[]'::jsonb;
 
 -- Valeur par défaut user_id = utilisateur connecté (bases existantes)
 alter table public.trips alter column user_id set default auth.uid();
@@ -134,6 +169,7 @@ alter table public.themes enable row level security;
 alter table public.day_themes enable row level security;
 alter table public.activities enable row level security;
 alter table public.planning_items enable row level security;
+alter table public.suggestions enable row level security;
 alter table public.chat_messages enable row level security;
 
 create policy "profiles: self" on public.profiles
@@ -162,9 +198,160 @@ create policy "planning_items: via trip" on public.planning_items
   for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
+create policy "suggestions: via trip" on public.suggestions
+  for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
+  with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
+
 create policy "chat_messages: via trip" on public.chat_messages
   for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
+
+create or replace function public.apply_planning_operations(p_trip_id uuid, p_operations jsonb)
+returns integer
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  operation jsonb;
+  affected integer;
+  changes integer := 0;
+begin
+  if not exists (select 1 from public.trips where id = p_trip_id and user_id = auth.uid()) then
+    raise exception 'trip_not_found';
+  end if;
+
+  for operation in select value from jsonb_array_elements(p_operations)
+  loop
+    case operation ->> 'operation'
+      when 'delete' then
+        update public.suggestions
+        set status = 'proposee', planning_item_id = null, updated_at = now()
+        where planning_item_id = (operation ->> 'item_id')::uuid;
+        delete from public.planning_items
+        where id = (operation ->> 'item_id')::uuid and trip_id = p_trip_id;
+        get diagnostics affected = row_count;
+      when 'update' then
+        update public.planning_items set
+          day_index = coalesce((operation ->> 'day_index')::integer, day_index),
+          start_time = coalesce((operation ->> 'start_time')::time, start_time),
+          duration_min = coalesce((operation ->> 'duration_min')::integer, duration_min),
+          title = coalesce(operation ->> 'title', title),
+          theme = coalesce((operation ->> 'theme')::theme_type, theme),
+          notes = coalesce(operation ->> 'notes', notes)
+        where id = (operation ->> 'item_id')::uuid and trip_id = p_trip_id;
+        get diagnostics affected = row_count;
+      when 'add' then
+        insert into public.planning_items (
+          trip_id, day_index, start_time, duration_min, title, theme, notes
+        ) values (
+          p_trip_id,
+          (operation ->> 'day_index')::integer,
+          (operation ->> 'start_time')::time,
+          coalesce((operation ->> 'duration_min')::integer, 60),
+          operation ->> 'title',
+          (operation ->> 'theme')::theme_type,
+          operation ->> 'notes'
+        );
+        get diagnostics affected = row_count;
+      else
+        raise exception 'unsupported_operation';
+    end case;
+
+    if affected <> 1 then
+      raise exception 'planning_item_not_found';
+    end if;
+    changes := changes + 1;
+  end loop;
+  return changes;
+end;
+$$;
+
+create or replace function public.add_suggestion_to_planning(
+  p_suggestion_id uuid,
+  p_day_index integer,
+  p_start_time time
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  suggestion public.suggestions%rowtype;
+  v_trip public.trips%rowtype;
+  v_activity_id uuid;
+  v_planning_item_id uuid;
+  v_day_count integer;
+begin
+  select * into suggestion
+  from public.suggestions
+  where suggestions.id = p_suggestion_id
+    and exists (select 1 from public.trips t where t.id = suggestions.trip_id and t.user_id = auth.uid());
+
+  if not found then
+    raise exception 'suggestion_not_found';
+  end if;
+  if suggestion.status = 'ajoutee' and suggestion.planning_item_id is not null then
+    raise exception 'suggestion_already_added';
+  end if;
+  if p_day_index is null or p_start_time is null then
+    raise exception 'invalid_planning_slot';
+  end if;
+
+  select * into v_trip
+  from public.trips
+  where id = suggestion.trip_id and user_id = auth.uid();
+  if not found then
+    raise exception 'trip_not_found';
+  end if;
+  if v_trip.departure_datetime is null or v_trip.return_departure_datetime is null then
+    raise exception 'trip_dates_required';
+  end if;
+  v_day_count := (v_trip.return_departure_datetime::date - v_trip.departure_datetime::date) + 1;
+  if p_day_index < 0 or p_day_index >= v_day_count then
+    raise exception 'invalid_trip_day';
+  end if;
+
+  insert into public.activities (
+    trip_id, place_id, title, description, duration_min, lat, lng, tips, image_url
+  ) values (
+    suggestion.trip_id,
+    suggestion.place_id,
+    suggestion.title,
+    suggestion.description,
+    suggestion.duration_min,
+    suggestion.lat,
+    suggestion.lng,
+    suggestion.reason,
+    suggestion.image_url
+  ) returning id into v_activity_id;
+
+  insert into public.planning_items (
+    trip_id, activity_id, day_index, theme, start_time, duration_min, title, notes
+  ) values (
+    suggestion.trip_id,
+    v_activity_id,
+    p_day_index,
+    suggestion.theme,
+    p_start_time,
+    coalesce(suggestion.duration_min, 60),
+    suggestion.title,
+    concat_ws(' · ', suggestion.reason, 'Source : ' || suggestion.source_name)
+  ) returning id into v_planning_item_id;
+
+  update public.suggestions
+  set status = 'ajoutee', planning_item_id = v_planning_item_id, updated_at = now()
+  where id = suggestion.id;
+
+  return v_planning_item_id;
+end;
+$$;
+
+revoke all on function public.apply_planning_operations(uuid, jsonb) from public, anon;
+revoke all on function public.add_suggestion_to_planning(uuid, integer, time) from public, anon;
+grant execute on function public.apply_planning_operations(uuid, jsonb) to authenticated;
+grant execute on function public.add_suggestion_to_planning(uuid, integer, time) to authenticated;
 
 -- Bucket de stockage des images d'activités
 insert into storage.buckets (id, name, public)
