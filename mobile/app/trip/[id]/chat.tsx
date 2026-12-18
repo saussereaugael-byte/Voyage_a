@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../../lib/supabase';
 
 interface ChatMessage {
@@ -22,6 +23,7 @@ interface ChatMessage {
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -107,7 +109,16 @@ export default function ChatScreen() {
           );
         }}
       />
-      <View style={{ flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, borderColor: '#eee' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 8,
+          padding: 12,
+          paddingBottom: Math.max(insets.bottom, 12),
+          borderTopWidth: 1,
+          borderColor: '#eee',
+        }}
+      >
         <TextInput
           value={input}
           onChangeText={setInput}
