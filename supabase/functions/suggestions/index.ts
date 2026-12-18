@@ -5,7 +5,7 @@ import {
   isSuggestionTheme,
   placeToSuggestion,
   saveSuggestions,
-  searchPlaces,
+  searchPlacesWithDiagnostics,
   type SuggestionInput,
   type SuggestionTheme,
   type TripPlaceContext,
@@ -147,8 +147,10 @@ serve(async (req) => {
         tripId,
       ),
     ]);
-    const places = await searchPlaces(trip, theme, 8);
-    const draft = places.map((place) => placeToSuggestion(place, trip, theme));
+    const result = await searchPlacesWithDiagnostics(trip, theme, 8);
+    const draft = result.places.map((place) =>
+      placeToSuggestion(place, trip, theme)
+    );
     const documented = await documentWithAI(
       trip,
       travelers ?? [],
@@ -162,6 +164,7 @@ serve(async (req) => {
       providers: [
         ...new Set(suggestions.map((suggestion) => suggestion.source_name)),
       ],
+      diagnostics: result.diagnostics,
       message: suggestions.length
         ? `${suggestions.length} suggestion(s) documentée(s) pour ${trip.destination}.`
         : "Aucun lieu nommé trouvé. Élargis la recherche ou réessaie plus tard.",

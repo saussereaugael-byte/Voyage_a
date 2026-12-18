@@ -14,6 +14,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SuggestionCard from '../../../components/SuggestionCard';
+import { functionErrorMessage } from '../../../lib/functionError';
 import { tripDays } from '../../../lib/planner';
 import { supabase } from '../../../lib/supabase';
 import type { Suggestion, SuggestionTheme, Trip } from '../../../lib/types';
@@ -97,9 +98,9 @@ export default function ChatScreen() {
         const { error } = await supabase.functions.invoke('chat', {
           body: { trip_id: id, message: text },
         });
-        if (error) failure = error.message;
+        if (error) failure = await functionErrorMessage(error);
       } catch (cause) {
-        failure = cause instanceof Error ? cause.message : String(cause);
+        failure = await functionErrorMessage(cause);
       }
       await load();
       if (failure) {
@@ -139,12 +140,12 @@ export default function ChatScreen() {
         body: { trip_id: id, action: 'apply_planning', message_id: messageId },
       });
       if (error) {
-        Alert.alert('Modification non appliquée', error.message);
+        Alert.alert('Modification non appliquée', await functionErrorMessage(error));
         return;
       }
       await load();
     } catch (cause) {
-      Alert.alert('Modification non appliquée', cause instanceof Error ? cause.message : String(cause));
+      Alert.alert('Modification non appliquée', await functionErrorMessage(cause));
     } finally {
       setApplyingId(null);
     }

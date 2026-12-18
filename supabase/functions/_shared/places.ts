@@ -50,7 +50,7 @@ export interface SavedSuggestion extends SuggestionInput {
   updated_at: string;
 }
 
-interface Place {
+export interface Place {
   id: string;
   name: string;
   kind: string;
@@ -68,14 +68,31 @@ interface Place {
   externalUrl: string | null;
 }
 
+export interface ProviderDiagnostic {
+  provider: "google" | "nominatim";
+  status: "ok" | "empty" | "not_configured" | "error";
+  count: number;
+  message: string | null;
+}
+
+export interface PlaceSearchResult {
+  places: Place[];
+  diagnostics: ProviderDiagnostic[];
+}
+
+export interface SuggestionSearchResult {
+  suggestions: SavedSuggestion[];
+  diagnostics: ProviderDiagnostic[];
+}
+
+interface ProviderResult {
+  places: Place[];
+  diagnostic: ProviderDiagnostic;
+}
+
 interface GeoPoint {
   latitude: number;
   longitude: number;
-}
-
-interface NominatimResult {
-  lat?: string;
-  lon?: string;
 }
 
 interface OpenMeteoResponse {
@@ -93,27 +110,24 @@ interface GooglePlace {
   userRatingCount?: number;
   priceLevel?: string;
   regularOpeningHours?: { weekdayDescriptions?: string[] };
-  currentOpeningHours?: { openNow?: boolean };
   websiteUri?: string;
   googleMapsUri?: string;
-  editorialSummary?: { text?: string };
 }
 
 interface GoogleResponse {
   places?: GooglePlace[];
 }
 
-interface OsmElement {
+interface NominatimPlace {
+  osm_type?: string;
+  osm_id?: number;
+  lat?: string;
+  lon?: string;
+  category?: string;
   type?: string;
-  id?: number;
-  lat?: number;
-  lon?: number;
-  center?: { lat?: number; lon?: number };
-  tags?: Record<string, string>;
-}
-
-interface OverpassResponse {
-  elements?: OsmElement[];
+  name?: string;
+  display_name?: string;
+  extratags?: Record<string, string>;
 }
 
 const THEME_LABELS: Record<SuggestionTheme, string> = {
@@ -149,6 +163,17 @@ const GOOGLE_QUERIES: Record<SuggestionTheme, string> = {
   sport: "activité sportive plein air",
 };
 
+const NOMINATIM_QUERIES: Record<SuggestionTheme, string> = {
+  musee: "museum",
+  gastronomie: "restaurant",
+  visite: "tourist attraction",
+  bateau: "boat cruise",
+  parc: "park",
+  shopping: "shopping mall",
+  famille: "family attraction",
+  sport: "sports activity",
+};
+
 const DEFAULT_DURATIONS: Record<SuggestionTheme, number> = {
   musee: 120,
   gastronomie: 90,
@@ -178,7 +203,9 @@ export function themeFromMessage(message: string): SuggestionTheme | null {
   if (/sport|velo|randonnee|activite sportive/.test(text)) return "sport";
   if (
     /monument|visite|attraction|activite|a voir|que faire|sortie/.test(text)
-  ) return "visite";
+  ) {
+    return "visite";
+  }
   return null;
 }
 
@@ -187,13 +214,43 @@ export function isSuggestionTheme(value: unknown): value is SuggestionTheme {
     SUGGESTION_THEMES.includes(value as SuggestionTheme);
 }
 
+function publicError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[clé masquée]")
+    .replace(/([?&](?:key|api_key)=)[^&\s]+/gi, "$1[masquée]")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 240);
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
     signal: AbortSignal.timeout(25000),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) {
+    const detail = publicError(await response.text());
+    throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
+  }
   return await response.json() as T;
+}
+
+function safeUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function locality(trip: TripPlaceContext): string {
+  return [trip.neighborhood, trip.destination].filter(Boolean).join(", ");
 }
 
 async function geocodeOpenMeteo(place: string): Promise<GeoPoint | null> {
@@ -214,32 +271,10 @@ async function geocodeOpenMeteo(place: string): Promise<GeoPoint | null> {
   return null;
 }
 
-export async function geocodePlace(place: string): Promise<GeoPoint | null> {
-  try {
-    const url =
-      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&q=${
-        encodeURIComponent(place)
-      }`;
-    const json = await fetchJson<NominatimResult[]>(url, {
-      headers: { "User-Agent": "Voyage_a/1.0" },
-    });
-    if (json?.[0]?.lat && json?.[0]?.lon) {
-      return { latitude: Number(json[0].lat), longitude: Number(json[0].lon) };
-    }
-  } catch {
-    return await geocodeOpenMeteo(place);
-  }
-  return await geocodeOpenMeteo(place);
-}
-
 async function locateTrip(trip: TripPlaceContext): Promise<GeoPoint | null> {
-  if (trip.neighborhood) {
-    const neighborhood = await geocodePlace(
-      `${trip.neighborhood}, ${trip.destination}`,
-    );
-    if (neighborhood) return neighborhood;
-  }
-  return await geocodePlace(trip.destination);
+  const exact = await geocodeOpenMeteo(locality(trip));
+  if (exact) return exact;
+  return trip.neighborhood ? await geocodeOpenMeteo(trip.destination) : null;
 }
 
 function googlePriceLevel(value: string | undefined): string | null {
@@ -256,12 +291,33 @@ function googlePriceLevel(value: string | undefined): string | null {
 async function searchGoogle(
   trip: TripPlaceContext,
   theme: SuggestionTheme,
-  geo: GeoPoint,
+  geo: GeoPoint | null,
   limit: number,
-): Promise<Place[]> {
+): Promise<ProviderResult> {
   const apiKey = Deno.env.get("GOOGLE_PLACES_API_KEY") ??
     Deno.env.get("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY") ?? "";
-  if (!apiKey) return [];
+  if (!apiKey) {
+    return {
+      places: [],
+      diagnostic: {
+        provider: "google",
+        status: "not_configured",
+        count: 0,
+        message: "Clé GOOGLE_PLACES_API_KEY non configurée dans Supabase.",
+      },
+    };
+  }
+  if (!geo) {
+    return {
+      places: [],
+      diagnostic: {
+        provider: "google",
+        status: "error",
+        count: 0,
+        message: "Coordonnées de la destination introuvables.",
+      },
+    };
+  }
   try {
     const json = await fetchJson<GoogleResponse>(
       "https://places.googleapis.com/v1/places:searchText",
@@ -281,16 +337,12 @@ async function searchGoogle(
             "places.userRatingCount",
             "places.priceLevel",
             "places.regularOpeningHours",
-            "places.currentOpeningHours",
             "places.websiteUri",
             "places.googleMapsUri",
-            "places.editorialSummary",
           ].join(","),
         },
         body: JSON.stringify({
-          textQuery: `${GOOGLE_QUERIES[theme]} à ${
-            trip.neighborhood ?? trip.destination
-          }`,
+          textQuery: `${GOOGLE_QUERIES[theme]} à ${locality(trip)}`,
           includedType: GOOGLE_TYPES[theme],
           pageSize: Math.min(Math.max(limit, 1), 20),
           languageCode: "fr",
@@ -300,14 +352,14 @@ async function searchGoogle(
         }),
       },
     );
-    return (json.places ?? [])
+    const places = (json.places ?? [])
       .filter((place) => Boolean(place.id && place.displayName?.text))
       .map((place): Place => ({
         id: `google:${place.id ?? ""}`,
         name: place.displayName?.text ?? "",
         kind: place.primaryTypeDisplayName?.text ?? place.types?.[0] ??
           THEME_LABELS[theme],
-        description: place.editorialSummary?.text ?? null,
+        description: null,
         address: place.formattedAddress ?? null,
         lat: typeof place.location?.latitude === "number"
           ? place.location.latitude
@@ -317,11 +369,7 @@ async function searchGoogle(
           : null,
         openingHours:
           place.regularOpeningHours?.weekdayDescriptions?.join(" · ") ??
-            (typeof place.currentOpeningHours?.openNow === "boolean"
-              ? `${
-                place.currentOpeningHours.openNow ? "Ouvert" : "Fermé"
-              } au moment de la recherche Google Places`
-              : null),
+            null,
         priceLevel: googlePriceLevel(place.priceLevel),
         rating: typeof place.rating === "number" ? place.rating : null,
         ratingCount: typeof place.userRatingCount === "number"
@@ -329,157 +377,146 @@ async function searchGoogle(
           : null,
         source: "google",
         sourceName: "Google Places",
-        sourceUrl: place.googleMapsUri ?? null,
-        externalUrl: place.websiteUri ?? null,
+        sourceUrl: safeUrl(place.googleMapsUri ?? null),
+        externalUrl: safeUrl(place.websiteUri ?? null),
       }));
-  } catch {
-    return [];
+    return {
+      places,
+      diagnostic: {
+        provider: "google",
+        status: places.length ? "ok" : "empty",
+        count: places.length,
+        message: places.length ? null : "Aucun résultat Google Places.",
+      },
+    };
+  } catch (error) {
+    return {
+      places: [],
+      diagnostic: {
+        provider: "google",
+        status: "error",
+        count: 0,
+        message: publicError(error),
+      },
+    };
   }
 }
 
-function overpassFilter(
-  theme: SuggestionTheme,
-  radius: number,
-  geo: GeoPoint,
-): string {
-  const selectors: Record<SuggestionTheme, string[]> = {
-    gastronomie: [
-      'node["amenity"~"restaurant|cafe"]',
-      'way["amenity"~"restaurant|cafe"]',
-      'relation["amenity"~"restaurant|cafe"]',
-    ],
-    musee: [
-      'node["tourism"="museum"]',
-      'way["tourism"="museum"]',
-      'relation["tourism"="museum"]',
-    ],
-    visite: [
-      'node["tourism"~"attraction|viewpoint"]',
-      'way["tourism"~"attraction|viewpoint"]',
-      'relation["tourism"~"attraction|viewpoint"]',
-      'node["historic"="monument"]',
-      'way["historic"="monument"]',
-    ],
-    bateau: [
-      'node["tourism"="attraction"]["boat"~"yes|cruise"]',
-      'way["tourism"="attraction"]["boat"~"yes|cruise"]',
-      'node["amenity"="ferry_terminal"]',
-      'way["amenity"="ferry_terminal"]',
-    ],
-    parc: [
-      'node["leisure"="park"]',
-      'way["leisure"="park"]',
-      'relation["leisure"="park"]',
-      'way["leisure"="garden"]',
-    ],
-    shopping: [
-      'node["shop"="mall"]',
-      'way["shop"="mall"]',
-      'node["amenity"="marketplace"]',
-      'way["amenity"="marketplace"]',
-    ],
-    famille: [
-      'node["tourism"~"attraction|aquarium|zoo"]',
-      'way["tourism"~"attraction|aquarium|zoo"]',
-      'relation["tourism"~"attraction|aquarium|zoo"]',
-      'node["leisure"="playground"]',
-      'way["leisure"="playground"]',
-    ],
-    sport: [
-      'node["leisure"~"sports_centre|pitch|bike_rental"]',
-      'way["leisure"~"sports_centre|pitch|bike_rental"]',
-      'node["shop"="bicycle"]',
-      'way["shop"="bicycle"]',
-    ],
-  };
-  return selectors[theme]
-    .map((selector) =>
-      `${selector}(around:${radius},${geo.latitude},${geo.longitude});`
-    )
-    .join("");
+function coordinatesDistanceMeters(
+  aLat: number,
+  aLng: number,
+  bLat: number,
+  bLng: number,
+): number {
+  const lat = (aLat - bLat) * 111000;
+  const lng = (aLng - bLng) * 111000 * Math.cos((aLat * Math.PI) / 180);
+  return Math.sqrt(lat * lat + lng * lng);
 }
 
-async function searchOsm(
+async function searchNominatim(
   trip: TripPlaceContext,
   theme: SuggestionTheme,
-  geo: GeoPoint,
+  geo: GeoPoint | null,
   limit: number,
-): Promise<Place[]> {
-  const query = `[out:json][timeout:25];(${
-    overpassFilter(theme, 5000, geo)
-  });out tags center ${Math.max(limit * 2, 10)};`;
-  const endpoints = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-  ];
-  for (const endpoint of endpoints) {
-    try {
-      const json = await fetchJson<OverpassResponse>(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: `data=${encodeURIComponent(query)}`,
-      });
-      return (json.elements ?? [])
-        .filter((element) =>
-          Boolean(element.tags?.name && typeof element.id === "number")
+): Promise<ProviderResult> {
+  try {
+    const query = `${NOMINATIM_QUERIES[theme]} near ${locality(trip)}`;
+    const url =
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=${
+        Math.min(Math.max(limit * 2, 1), 50)
+      }&addressdetails=1&extratags=1&accept-language=fr&q=${
+        encodeURIComponent(query)
+      }`;
+    const json = await fetchJson<NominatimPlace[]>(url, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Voyage_a/1.0",
+      },
+    });
+    const places = json
+      .filter((place) =>
+        Boolean(
+          place.name && place.osm_id && place.lat && place.lon,
         )
-        .map((element): Place => {
-          const tags = element.tags ?? {};
-          const lat = element.lat ?? element.center?.lat ?? null;
-          const lng = element.lon ?? element.center?.lon ?? null;
-          const type = element.type ?? "node";
-          const street = [tags["addr:housenumber"], tags["addr:street"]].filter(
-            Boolean,
-          ).join(" ");
-          const address = tags["addr:full"] ??
-            [street, tags["addr:city"] ?? trip.destination].filter(Boolean)
-              .join(", ");
-          const details = [
-            tags.cuisine ? `Cuisine : ${tags.cuisine}` : null,
-            tags.description ? tags.description : null,
-            tags.wheelchair === "yes"
-              ? "Accessibilité fauteuil roulant indiquée sur OpenStreetMap"
-              : null,
-          ].filter(Boolean);
-          return {
-            id: `osm:${type}/${element.id}`,
-            name: tags.name,
-            kind: tags.amenity ?? tags.tourism ?? tags.leisure ?? tags.shop ??
-              THEME_LABELS[theme],
-            description: details.length ? details.join(" · ") : null,
-            address: address || null,
-            lat: typeof lat === "number" ? lat : null,
-            lng: typeof lng === "number" ? lng : null,
-            openingHours: tags.opening_hours ?? null,
-            priceLevel: null,
-            rating: null,
-            ratingCount: null,
-            source: "osm",
-            sourceName: "OpenStreetMap",
-            sourceUrl: `https://www.openstreetmap.org/${type}/${element.id}`,
-            externalUrl: tags.website ?? tags["contact:website"] ?? null,
-          };
-        })
-        .slice(0, limit);
-    } catch {
-      continue;
-    }
+      )
+      .map((place): Place => {
+        const type = place.osm_type ?? "node";
+        const tags = place.extratags ?? {};
+        const lat = Number(place.lat);
+        const lng = Number(place.lon);
+        const details = [
+          tags.cuisine ? `Cuisine : ${tags.cuisine}` : null,
+          tags.description ?? null,
+          tags.wheelchair === "yes"
+            ? "Accessibilité fauteuil roulant indiquée sur OpenStreetMap"
+            : null,
+        ].filter(Boolean);
+        return {
+          id: `osm:${type}/${place.osm_id ?? ""}`,
+          name: place.name ?? "",
+          kind: place.type ?? place.category ?? THEME_LABELS[theme],
+          description: details.length ? details.join(" · ") : null,
+          address: place.display_name ?? null,
+          lat,
+          lng,
+          openingHours: tags.opening_hours ?? null,
+          priceLevel: null,
+          rating: null,
+          ratingCount: null,
+          source: "osm",
+          sourceName: "OpenStreetMap",
+          sourceUrl: safeUrl(
+            `https://www.openstreetmap.org/${type}/${place.osm_id ?? ""}`,
+          ),
+          externalUrl: safeUrl(tags.website ?? tags["contact:website"] ?? null),
+        };
+      })
+      .filter((place) =>
+        geo === null || place.lat === null || place.lng === null ||
+        coordinatesDistanceMeters(
+            place.lat,
+            place.lng,
+            geo.latitude,
+            geo.longitude,
+          ) <= 5000
+      )
+      .slice(0, limit);
+    return {
+      places,
+      diagnostic: {
+        provider: "nominatim",
+        status: places.length ? "ok" : "empty",
+        count: places.length,
+        message: places.length
+          ? null
+          : "Aucun résultat OpenStreetMap/Nominatim.",
+      },
+    };
+  } catch (error) {
+    return {
+      places: [],
+      diagnostic: {
+        provider: "nominatim",
+        status: "error",
+        count: 0,
+        message: publicError(error),
+      },
+    };
   }
-  return [];
 }
 
 function normalizedName(name: string): string {
-  return name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]/g, "");
+  return name.toLowerCase().normalize("NFD").replace(
+    /[\u0300-\u036f]/g,
+    "",
+  ).replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function distanceMeters(a: Place, b: Place): number | null {
   if (a.lat === null || a.lng === null || b.lat === null || b.lng === null) {
     return null;
   }
-  const lat = (a.lat - b.lat) * 111000;
-  const lng = (a.lng - b.lng) * 111000 * Math.cos((a.lat * Math.PI) / 180);
-  return Math.sqrt(lat * lat + lng * lng);
+  return coordinatesDistanceMeters(a.lat, a.lng, b.lat, b.lng);
 }
 
 function mergePlaces(places: Place[]): Place[] {
@@ -514,26 +551,14 @@ function mergePlaces(places: Place[]): Place[] {
   return merged.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
 }
 
-export async function searchPlaces(
-  trip: TripPlaceContext,
-  theme: SuggestionTheme,
-  limit = 8,
-): Promise<Place[]> {
-  const resultLimit = Math.max(1, limit);
-  const geo = await locateTrip(trip);
-  if (!geo) return [];
-  const [google, osm] = await Promise.all([
-    searchGoogle(trip, theme, geo, resultLimit),
-    searchOsm(trip, theme, geo, resultLimit),
-  ]);
-  const merged = mergePlaces([...google, ...osm]);
-  const googlePlaces = merged.filter((place) => place.source === "google");
-  const osmPlaces = merged.filter((place) => place.source === "osm");
-  const reservedOsm = resultLimit >= 4 ? Math.min(2, resultLimit - 1) : 0;
-  const googleCount = Math.min(googlePlaces.length, resultLimit - reservedOsm);
+function selectPlaces(places: Place[], limit: number): Place[] {
+  const googlePlaces = places.filter((place) => place.source === "google");
+  const osmPlaces = places.filter((place) => place.source === "osm");
+  const reservedOsm = limit >= 4 ? Math.min(2, limit - 1) : 0;
+  const googleCount = Math.min(googlePlaces.length, limit - reservedOsm);
   const selectedGoogle = googlePlaces.slice(0, googleCount);
-  const selectedOsm = osmPlaces.slice(0, resultLimit - googleCount);
-  const remaining = resultLimit - selectedGoogle.length - selectedOsm.length;
+  const selectedOsm = osmPlaces.slice(0, limit - googleCount);
+  const remaining = limit - selectedGoogle.length - selectedOsm.length;
   return [
     ...selectedGoogle,
     ...selectedOsm,
@@ -541,12 +566,38 @@ export async function searchPlaces(
   ];
 }
 
+export async function searchPlacesWithDiagnostics(
+  trip: TripPlaceContext,
+  theme: SuggestionTheme,
+  limit = 8,
+): Promise<PlaceSearchResult> {
+  const resultLimit = Math.max(1, limit);
+  const geo = await locateTrip(trip);
+  const [google, nominatim] = await Promise.all([
+    searchGoogle(trip, theme, geo, resultLimit),
+    searchNominatim(trip, theme, geo, resultLimit),
+  ]);
+  const merged = mergePlaces([...google.places, ...nominatim.places]);
+  return {
+    places: selectPlaces(merged, resultLimit),
+    diagnostics: [google.diagnostic, nominatim.diagnostic],
+  };
+}
+
+export async function searchPlaces(
+  trip: TripPlaceContext,
+  theme: SuggestionTheme,
+  limit = 8,
+): Promise<Place[]> {
+  return (await searchPlacesWithDiagnostics(trip, theme, limit)).places;
+}
+
 export function placeToSuggestion(
   place: Place,
   trip: TripPlaceContext,
   theme: SuggestionTheme,
 ): SuggestionInput {
-  const locality = trip.neighborhood ?? trip.destination;
+  const placeLocality = trip.neighborhood ?? trip.destination;
   return {
     trip_id: trip.id,
     place_id: place.id,
@@ -554,8 +605,8 @@ export function placeToSuggestion(
     theme,
     title: place.name,
     description: place.description ??
-      `${place.kind} identifié à ${locality} via ${place.sourceName}.`,
-    reason: `Proche de ${locality} et en lien avec le thème « ${
+      `${place.kind} identifié à ${placeLocality} via ${place.sourceName}.`,
+    reason: `Proche de ${placeLocality} et en lien avec le thème « ${
       THEME_LABELS[theme]
     } ». Vérifiez les horaires et la disponibilité avant votre déplacement.`,
     address: place.address,
@@ -569,8 +620,8 @@ export function placeToSuggestion(
     rating_count: place.ratingCount,
     image_url: null,
     source_name: place.sourceName,
-    source_url: place.sourceUrl,
-    external_url: place.externalUrl,
+    source_url: safeUrl(place.sourceUrl),
+    external_url: safeUrl(place.externalUrl),
     ai_documented: false,
   };
 }
@@ -582,10 +633,30 @@ export async function saveSuggestions(
   if (suggestions.length === 0) return [];
   const { data, error } = await supabase
     .from("suggestions")
-    .upsert(suggestions, { onConflict: "trip_id,dedupe_key" })
+    .upsert(
+      suggestions.map((suggestion) => ({
+        ...suggestion,
+        updated_at: new Date().toISOString(),
+      })),
+      { onConflict: "trip_id,dedupe_key" },
+    )
     .select("*");
   if (error) throw new Error(error.message);
   return (data ?? []) as SavedSuggestion[];
+}
+
+export async function searchAndSaveSuggestionsWithDiagnostics(
+  supabase: SupabaseClient,
+  trip: TripPlaceContext,
+  theme: SuggestionTheme,
+  limit = 8,
+): Promise<SuggestionSearchResult> {
+  const result = await searchPlacesWithDiagnostics(trip, theme, limit);
+  const suggestions = await saveSuggestions(
+    supabase,
+    result.places.map((place) => placeToSuggestion(place, trip, theme)),
+  );
+  return { suggestions, diagnostics: result.diagnostics };
 }
 
 export async function searchAndSaveSuggestions(
@@ -594,9 +665,10 @@ export async function searchAndSaveSuggestions(
   theme: SuggestionTheme,
   limit = 8,
 ): Promise<SavedSuggestion[]> {
-  const places = await searchPlaces(trip, theme, limit);
-  return await saveSuggestions(
+  return (await searchAndSaveSuggestionsWithDiagnostics(
     supabase,
-    places.map((place) => placeToSuggestion(place, trip, theme)),
-  );
+    trip,
+    theme,
+    limit,
+  )).suggestions;
 }
