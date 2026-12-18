@@ -8,12 +8,20 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import SuggestionCard from '../../../components/SuggestionCard';
+import { functionErrorMessage } from '../../../lib/functionError';
 import { THEMES, tripDays } from '../../../lib/planner';
 import { supabase } from '../../../lib/supabase';
 import type { Suggestion, SuggestionTheme, Trip } from '../../../lib/types';
 
 type StatusFilter = 'decouvertes' | 'enregistrees' | 'ajoutees' | 'masquees';
 type ThemeFilter = SuggestionTheme | 'tous';
+
+interface ProviderDiagnostic {
+  provider: 'google' | 'nominatim';
+  status: 'ok' | 'empty' | 'not_configured' | 'error';
+  count: number;
+  message: string | null;
+}
 
 const STATUS_FILTERS: { key: StatusFilter; label: string; statuses: string[] }[] = [
   { key: 'decouvertes', label: 'Découvertes', statuses: ['proposee'] },
@@ -36,6 +44,7 @@ export default function SuggestionsScreen() {
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [diagnostics, setDiagnostics] = useState<ProviderDiagnostic[]>([]);
 
   const load = useCallback(async () => {
     const { data: tripData, error: tripError } = await supabase
@@ -73,16 +82,24 @@ export default function SuggestionsScreen() {
     setSearching(true);
     setError(null);
     setMessage(null);
-    const { data, error: searchError } = await supabase.functions.invoke('suggestions', {
-      body: { trip_id: id, theme: themeFilter === 'tous' ? 'visite' : themeFilter },
-    });
-    if (searchError) setError(searchError.message);
-    else {
+    setDiagnostics([]);
+    try {
+      const { data, error: searchError } = await supabase.functions.invoke('suggestions', {
+        body: { trip_id: id, theme: themeFilter === 'tous' ? 'visite' : themeFilter },
+      });
+      if (searchError) {
+        setError(await functionErrorMessage(searchError));
+        return;
+      }
+      setDiagnostics(Array.isArray(data?.diagnostics) ? data.diagnostics as ProviderDiagnostic[] : []);
       setMessage(data?.message ?? 'Recherche terminée.');
       setStatusFilter('decouvertes');
       await load();
+    } catch (cause) {
+      setError(await functionErrorMessage(cause));
+    } finally {
+      setSearching(false);
     }
-    setSearching(false);
   };
 
   const updateSuggestion = (updated: Suggestion) => {
@@ -174,6 +191,14 @@ export default function SuggestionsScreen() {
 
       {message ? <Text style={{ color: '#1c7c3d' }}>{message}</Text> : null}
       {error ? <Text style={{ color: '#c0392b' }}>{error}</Text> : null}
+      {diagnostics.map((diagnostic) => (
+        <Text
+          key={diagnostic.provider}
+          style={{ color: diagnostic.status === 'error' ? '#c0392b' : diagnostic.status === 'ok' ? '#1c7c3d' : '#8a6d1a', fontSize: 12 }}
+        >
+          {diagnostic.provider === 'google' ? 'Google Places' : 'OpenStreetMap/Nominatim'} : {diagnostic.status === 'ok' ? `${diagnostic.count} résultat(s)` : diagnostic.message ?? diagnostic.status}
+        </Text>
+      ))}
       {loading ? <ActivityIndicator style={{ marginTop: 24 }} /> : null}
 
       {!loading && filtered.length === 0 ? (

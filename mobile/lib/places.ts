@@ -3,12 +3,47 @@ export interface Place {
   name: string;
   kind: string;
   photoUrl: string | null;
+  address: string | null;
+  openingHours: string | null;
+  lat: number | null;
+  lng: number | null;
+  provider: 'google' | 'osm';
+  source: string;
+  sourceUrl: string | null;
+}
+
+interface GeoPoint {
+  latitude: number;
+  longitude: number;
+}
+
+interface GooglePlace {
+  id: string;
+  displayName?: { text: string };
+  types?: string[];
+  photos?: { name: string }[];
+  formattedAddress?: string;
+  regularOpeningHours?: { weekdayDescriptions?: string[] };
+  googleMapsUri?: string;
+  location?: { latitude: number; longitude: number };
+}
+
+interface NominatimPlace {
+  osm_type?: string;
+  osm_id?: number;
+  lat?: string;
+  lon?: string;
+  category?: string;
+  type?: string;
+  name?: string;
+  display_name?: string;
+  extratags?: Record<string, string>;
 }
 
 const GOOGLE_KEY = process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY ?? '';
 
 async function googleNearby(
-  geo: { latitude: number; longitude: number },
+  geo: GeoPoint,
   type: string,
   limit: number
 ): Promise<Place[]> {
@@ -19,35 +54,43 @@ async function googleNearby(
       headers: {
         'Content-Type': 'application/json',
         'X-GOOG-APIKEY': GOOGLE_KEY,
-        'X-GOOG-FIELDMASK': 'places.id,places.displayName,places.types,places.photos',
+        'X-GOOG-FIELDMASK': 'places.id,places.displayName,places.types,places.photos,places.formattedAddress,places.regularOpeningHours,places.googleMapsUri,places.location',
       },
       body: JSON.stringify({
         includedTypes: [type],
         maxResultCount: limit,
-        locationRestriction: { circle: { center: geo, radius: 2500 } },
+        languageCode: 'fr',
+        locationRestriction: { circle: { center: geo, radius: 5000 } },
       }),
     });
     if (!res.ok) return [];
-    const json = await res.json();
-    return (json.places ?? []).map((p: { id: string; displayName?: { text: string }; types?: string[]; photos?: { name: string }[] }) => ({
-      id: p.id,
-      name: p.displayName?.text ?? 'Sans nom',
-      kind: p.types?.[0] ?? type,
-      photoUrl: p.photos?.[0]?.name
-        ? `https://places.googleapis.com/v1/${p.photos[0].name}/media?maxHeightPx=600&key=${GOOGLE_KEY}`
+    const json = await res.json() as { places?: GooglePlace[] };
+    return (json.places ?? []).map((place) => ({
+      id: `google:${place.id}`,
+      name: place.displayName?.text ?? 'Sans nom',
+      kind: place.types?.[0] ?? type,
+      photoUrl: place.photos?.[0]?.name
+        ? `https://places.googleapis.com/v1/${place.photos[0].name}/media?maxHeightPx=600&key=${GOOGLE_KEY}`
         : null,
+      address: place.formattedAddress ?? null,
+      openingHours: place.regularOpeningHours?.weekdayDescriptions?.join(' · ') ?? null,
+      lat: place.location?.latitude ?? null,
+      lng: place.location?.longitude ?? null,
+      provider: 'google',
+      source: 'Google Places',
+      sourceUrl: place.googleMapsUri ?? null,
     }));
   } catch {
     return [];
   }
 }
 
-export async function geocodeCity(city: string): Promise<{ latitude: number; longitude: number } | null> {
+export async function geocodeCity(city: string): Promise<GeoPoint | null> {
   try {
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=fr`;
     const res = await fetch(url);
     if (!res.ok) return null;
-    const json = await res.json();
+    const json = await res.json() as { results?: { latitude: number; longitude: number }[] };
     if (!json.results?.length) return null;
     return { latitude: json.results[0].latitude, longitude: json.results[0].longitude };
   } catch {
@@ -55,44 +98,114 @@ export async function geocodeCity(city: string): Promise<{ latitude: number; lon
   }
 }
 
-async function overpass(query: string): Promise<Place[]> {
+function distanceMeters(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const lat = (aLat - bLat) * 111000;
+  const lng = (aLng - bLng) * 111000 * Math.cos((aLat * Math.PI) / 180);
+  return Math.sqrt(lat * lat + lng * lng);
+}
+
+async function fetchNominatimNearby(
+  city: string,
+  query: string,
+  geo: GeoPoint | null,
+  limit: number
+): Promise<Place[]> {
   try {
-    const res = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `data=${encodeURIComponent(query)}`,
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=${Math.min(limit * 2, 50)}&addressdetails=1&extratags=1&accept-language=fr&q=${encodeURIComponent(`${query} near ${city}`)}`;
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Voyage_a/1.0' },
     });
     if (!res.ok) return [];
-    const json = await res.json();
-    return (json.elements ?? [])
-      .filter((el: { tags?: Record<string, string> }) => el.tags?.name)
-      .map((el: { id: number; tags: Record<string, string> }) => ({
-        id: String(el.id),
-        name: el.tags.name,
-        kind: el.tags.amenity ?? el.tags.tourism ?? el.tags.shop ?? 'lieu',
-        photoUrl: null,
-      }));
+    const json = await res.json() as NominatimPlace[];
+    return json
+      .filter((place) => Boolean(place.name && place.osm_id && place.lat && place.lon))
+      .map((place): Place => {
+        const type = place.osm_type ?? 'node';
+        return {
+          id: `osm:${type}/${place.osm_id ?? ''}`,
+          name: place.name ?? '',
+          kind: place.type ?? place.category ?? query,
+          photoUrl: null,
+          address: place.display_name ?? null,
+          openingHours: place.extratags?.opening_hours ?? null,
+          lat: Number(place.lat),
+          lng: Number(place.lon),
+          provider: 'osm',
+          source: 'OpenStreetMap',
+          sourceUrl: `https://www.openstreetmap.org/${type}/${place.osm_id ?? ''}`,
+        };
+      })
+      .filter((place) => {
+        if (!geo || place.lat === null || place.lng === null) return true;
+        return distanceMeters(place.lat, place.lng, geo.latitude, geo.longitude) <= 5000;
+      })
+      .slice(0, limit);
   } catch {
     return [];
   }
 }
 
+let nominatimQueue: Promise<void> = Promise.resolve();
+let lastNominatimRequest = 0;
+
+async function nominatimNearby(
+  city: string,
+  query: string,
+  geo: GeoPoint | null,
+  limit: number
+): Promise<Place[]> {
+  const run = nominatimQueue.then(async () => {
+    const wait = Math.max(0, 1100 - (Date.now() - lastNominatimRequest));
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    lastNominatimRequest = Date.now();
+    return fetchNominatimNearby(city, query, geo, limit);
+  });
+  nominatimQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+function normalizedName(name: string): string {
+  return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s.-]/g, '');
+}
+
+function mergePlaces(places: Place[]): Place[] {
+  const merged: Place[] = [];
+  for (const place of places) {
+    const existing = merged.find((candidate) => {
+      if (normalizedName(candidate.name) !== normalizedName(place.name)) return false;
+      if (candidate.lat === null || candidate.lng === null || place.lat === null || place.lng === null) return true;
+      return distanceMeters(candidate.lat, candidate.lng, place.lat, place.lng) <= 300;
+    });
+    if (!existing) {
+      merged.push(place);
+      continue;
+    }
+    const primary = existing.provider === 'google' ? existing : place;
+    const secondary = primary === existing ? place : existing;
+    Object.assign(existing, {
+      ...secondary,
+      ...primary,
+      openingHours: primary.openingHours ?? secondary.openingHours,
+      source: primary.source === secondary.source ? primary.source : 'Google Places + OpenStreetMap',
+    });
+  }
+  return merged;
+}
+
+async function nearbyPlaces(city: string, type: string, query: string, limit: number): Promise<Place[]> {
+  const destination = city.split(',').pop()?.trim() ?? city;
+  const geo = await geocodeCity(city) ?? await geocodeCity(destination);
+  const [google, osm] = await Promise.all([
+    geo ? googleNearby(geo, type, limit) : Promise.resolve([]),
+    nominatimNearby(city, query, geo, limit),
+  ]);
+  return mergePlaces([...google, ...osm]).slice(0, limit);
+}
+
 export async function nearbyRestaurants(city: string, limit = 5): Promise<Place[]> {
-  const geo = await geocodeCity(city);
-  if (!geo) return [];
-  const google = await googleNearby(geo, 'restaurant', limit);
-  if (google.length > 0) return google;
-  const r = 0.02; // ~2 km autour du centre
-  const q = `[out:json];(node["amenity"="restaurant"](around:${r * 111000},${geo.latitude},${geo.longitude});way["amenity"="restaurant"](around:${r * 111000},${geo.latitude},${geo.longitude}););out tags ${limit};`;
-  return overpass(q);
+  return nearbyPlaces(city, 'restaurant', 'restaurant', limit);
 }
 
 export async function nearbyMuseums(city: string, limit = 5): Promise<Place[]> {
-  const geo = await geocodeCity(city);
-  if (!geo) return [];
-  const google = await googleNearby(geo, 'museum', limit);
-  if (google.length > 0) return google;
-  const r = 0.03;
-  const q = `[out:json];(node["tourism"="museum"](around:${r * 111000},${geo.latitude},${geo.longitude});way["tourism"="museum"](around:${r * 111000},${geo.latitude},${geo.longitude}););out tags ${limit};`;
-  return overpass(q);
+  return nearbyPlaces(city, 'museum', 'museum', limit);
 }

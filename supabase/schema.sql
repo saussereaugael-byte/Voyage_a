@@ -1,10 +1,25 @@
 -- Voyage_a — schéma Supabase (PostgreSQL)
 -- Conforme au modèle de données de SFD.md v1.0
 
-create type trip_status as enum ('brouillon', 'planifie', 'en_cours', 'passe', 'avorte', 'archive');
-create type traveler_kind as enum ('adult', 'child');
-create type theme_type as enum ('musee', 'gastronomie', 'visite', 'bateau', 'parc', 'shopping', 'famille', 'sport');
-create type chat_role as enum ('user', 'assistant');
+do $$ begin
+  create type public.trip_status as enum ('brouillon', 'planifie', 'en_cours', 'passe', 'avorte', 'archive');
+exception when duplicate_object then null;
+end $$;
+
+do $$ begin
+  create type public.traveler_kind as enum ('adult', 'child');
+exception when duplicate_object then null;
+end $$;
+
+do $$ begin
+  create type public.theme_type as enum ('musee', 'gastronomie', 'visite', 'bateau', 'parc', 'shopping', 'famille', 'sport');
+exception when duplicate_object then null;
+end $$;
+
+do $$ begin
+  create type public.chat_role as enum ('user', 'assistant');
+exception when duplicate_object then null;
+end $$;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
@@ -172,36 +187,45 @@ alter table public.planning_items enable row level security;
 alter table public.suggestions enable row level security;
 alter table public.chat_messages enable row level security;
 
+drop policy if exists "profiles: self" on public.profiles;
 create policy "profiles: self" on public.profiles
   for all using (auth.uid() = id) with check (auth.uid() = id);
 
+drop policy if exists "trips: owner" on public.trips;
 create policy "trips: owner" on public.trips
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+drop policy if exists "travelers: via trip" on public.travelers;
 create policy "travelers: via trip" on public.travelers
   for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
+drop policy if exists "themes: via trip" on public.themes;
 create policy "themes: via trip" on public.themes
   for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
+drop policy if exists "day_themes: via trip" on public.day_themes;
 create policy "day_themes: via trip" on public.day_themes
   for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
+drop policy if exists "activities: via trip" on public.activities;
 create policy "activities: via trip" on public.activities
   for all using (trip_id is null or exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (trip_id is null or exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
+drop policy if exists "planning_items: via trip" on public.planning_items;
 create policy "planning_items: via trip" on public.planning_items
   for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
+drop policy if exists "suggestions: via trip" on public.suggestions;
 create policy "suggestions: via trip" on public.suggestions
   for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
+drop policy if exists "chat_messages: via trip" on public.chat_messages;
 create policy "chat_messages: via trip" on public.chat_messages
   for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
   with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));

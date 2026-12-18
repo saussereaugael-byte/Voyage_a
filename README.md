@@ -33,7 +33,7 @@ Une clé `EXPO_PUBLIC_*` est visible dans l’application. La restreindre par ap
 
 ### Supabase
 
-Appliquer `supabase/schema.sql` dans le projet Supabase. Il crée notamment :
+Appliquer `supabase/schema.sql` dans le projet Supabase avec le rôle `postgres` du SQL Editor. Le script est **idempotent** : il peut être rejoué après une installation partiellement effectuée, sans supprimer les données. Les notices `if not exists` sont normales. Il crée notamment :
 
 - la table `suggestions` et ses politiques RLS ;
 - la colonne `chat_messages.actions` ;
@@ -48,7 +48,7 @@ supabase functions deploy chat
 supabase functions deploy suggestions
 ```
 
-Activer **Places API (New)** pour la clé Google serveur. `GOOGLE_PLACES_API_KEY` est lu uniquement par les Edge Functions et n’est jamais renvoyée aux clients. Si elle est absente, la recherche continue avec OpenStreetMap. Si Mistral est absent, les recherches de lieux restent disponibles, mais les réponses conversationnelles générales et l’enrichissement rédactionnel IA sont désactivés.
+Activer **Places API (New)** pour la clé Google serveur. `GOOGLE_PLACES_API_KEY` est lu uniquement par les Edge Functions et n’est jamais renvoyée aux clients. Si elle est absente ou refusée, le portail affiche le diagnostic et la recherche continue avec **OpenStreetMap/Nominatim**, sans Overpass. Pour une erreur Google `400` ou `403`, vérifier l’API activée, la validité de la clé et ses restrictions d’API ; une clé serveur ne doit pas être bloquée par des règles de référant prévues pour un site web. Si Mistral est absent, les recherches de lieux restent disponibles, mais les réponses conversationnelles générales et l’enrichissement rédactionnel IA sont désactivés.
 
 Les fonctions utilisent la clé anon et le JWT de l’utilisateur ; les politiques RLS et la vérification explicite du propriétaire du voyage s’appliquent aux lectures et écritures.
 
@@ -61,8 +61,8 @@ npx expo export --platform android --output-dir dist
 
 cd ..
 npx deno fmt --check supabase/functions
-npx deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts
-npx deno test --allow-env supabase/functions/_shared/
+npx deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/_shared/schema_test.ts
+npx deno test --allow-env --allow-read supabase/functions/_shared/
 npx deno lint supabase/functions
 ```
 
@@ -75,7 +75,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute ces 
 ## Sources et vérification des informations
 
 - Google Places : identité du lieu, adresse, coordonnées, note, niveau de prix, horaires et liens.
-- OpenStreetMap : complément de lieux, adresse, cuisine, horaires et accessibilité renseignés par la communauté.
+- OpenStreetMap via Nominatim : complément de lieux, adresse, cuisine, horaires et accessibilité renseignés par la communauté.
 - Mistral AI : idées et rédaction contextualisée, clairement distinguées des fiches sourcées.
 
 Les horaires, prix et disponibilités peuvent changer. L’utilisateur doit les revérifier avant le départ.

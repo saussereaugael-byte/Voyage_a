@@ -13,7 +13,7 @@ import {
 import {
   isSuggestionTheme,
   saveSuggestions,
-  searchAndSaveSuggestions,
+  searchAndSaveSuggestionsWithDiagnostics,
   type SuggestionInput,
   type SuggestionTheme,
   themeFromMessage,
@@ -252,16 +252,17 @@ serve(async (req) => {
         .test(text);
 
     if (theme && !strongModification && (!weakModification || explicitSearch)) {
-      const suggestions = await searchAndSaveSuggestions(
-        supabase,
-        trip,
-        theme,
-        6,
-      );
+      const { suggestions, diagnostics } =
+        await searchAndSaveSuggestionsWithDiagnostics(
+          supabase,
+          trip,
+          theme,
+          6,
+        );
       const names = suggestions.slice(0, 3).map((suggestion) =>
         suggestion.title
       ).join(", ");
-      const reply = suggestions.length
+      const baseReply = suggestions.length
         ? `J’ai trouvé ${suggestions.length} lieu(x) nommé(s) près de ${
           trip.neighborhood ?? trip.destination
         }${
@@ -270,6 +271,20 @@ serve(async (req) => {
         : `Je n’ai pas trouvé de lieu nommé assez fiable près de ${
           trip.neighborhood ?? trip.destination
         }. Tu peux relancer la recherche depuis le portail de suggestions.`;
+      const diagnosticText = diagnostics
+        .filter((diagnostic) =>
+          diagnostic.status === "error" ||
+          (suggestions.length === 0 && diagnostic.status !== "ok")
+        )
+        .map((diagnostic) =>
+          `${
+            diagnostic.provider === "google" ? "Google Places" : "Nominatim"
+          } : ${diagnostic.message ?? diagnostic.status}`
+        )
+        .join(" · ");
+      const reply = diagnosticText
+        ? `${baseReply}\n\nDiagnostic : ${diagnosticText}`
+        : baseReply;
       const actions = [
         ...suggestions.map((suggestion) => ({
           type: "suggestion",
@@ -295,7 +310,13 @@ serve(async (req) => {
         .select("*")
         .single();
       if (insertError) throw new Error(insertError.message);
-      return json({ reply, actions, suggestions, message: assistant });
+      return json({
+        reply,
+        actions,
+        suggestions,
+        diagnostics,
+        message: assistant,
+      });
     }
 
     const context = {

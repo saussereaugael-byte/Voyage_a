@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../../../lib/supabase';
 import { nearbyMuseums, nearbyRestaurants, type Place } from '../../../../lib/places';
@@ -55,7 +55,8 @@ export default function ActivityScreen() {
       .maybeSingle();
     if (nxt) setNext(nxt as PlanningItem);
     if (t) {
-      const [r, m] = await Promise.all([nearbyRestaurants(t.destination), nearbyMuseums(t.destination)]);
+      const locality = [t.neighborhood, t.destination].filter(Boolean).join(', ');
+      const [r, m] = await Promise.all([nearbyRestaurants(locality), nearbyMuseums(locality)]);
       setRestaurants(r);
       setMuseums(m);
     }
@@ -112,14 +113,7 @@ export default function ActivityScreen() {
           {restaurants.length === 0 ? (
             <Text style={{ color: '#999' }}>Restaurants non trouvés pour le moment.</Text>
           ) : (
-            restaurants.map((r) => (
-              <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                {r.photoUrl ? (
-                  <Image source={{ uri: r.photoUrl }} style={{ width: 44, height: 44, borderRadius: 8 }} />
-                ) : null}
-                <Text style={{ flex: 1 }}>• {r.name}</Text>
-              </View>
-            ))
+            restaurants.map((restaurant) => <PlaceRow key={restaurant.id} place={restaurant} />)
           )}
           <Pressable
             accessibilityRole="button"
@@ -140,7 +134,7 @@ export default function ActivityScreen() {
 
         <Section title="🏛️ À voir aussi à proximité">
           {museums.length === 0 ? <Text style={{ color: '#999' }}>Aucun musée trouvé pour le moment.</Text> : null}
-          {museums.map((museum) => <Text key={museum.id}>• {museum.name}</Text>)}
+          {museums.map((museum) => <PlaceRow key={museum.id} place={museum} />)}
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push(`/trip/${id}/suggestions?theme=musee`)}
@@ -160,6 +154,30 @@ const chip = {
   paddingVertical: 8,
   paddingHorizontal: 12,
 } as const;
+
+function PlaceRow({ place }: { place: Place }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 4 }}>
+      {place.photoUrl ? (
+        <Image source={{ uri: place.photoUrl }} style={{ width: 44, height: 44, borderRadius: 8 }} />
+      ) : null}
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontWeight: '600' }}>{place.name}</Text>
+        {place.address ? <Text style={{ color: '#666', fontSize: 12 }} numberOfLines={2}>{place.address}</Text> : null}
+        {place.openingHours ? <Text style={{ color: '#666', fontSize: 12 }} numberOfLines={2}>🕘 {place.openingHours}</Text> : null}
+        <Pressable
+          accessibilityRole="link"
+          disabled={!place.sourceUrl}
+          onPress={() => {
+            if (place.sourceUrl) Linking.openURL(place.sourceUrl).catch(() => undefined);
+          }}
+        >
+          <Text style={{ color: '#2f5fd0', fontSize: 11 }}>📚 {place.source}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
