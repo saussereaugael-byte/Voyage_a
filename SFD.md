@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Projet** | Voyage_a |
-| **Version** | 1.0 |
-| **Référence** | CDC v1.2, MAQUETTES v1 |
+| **Version** | 1.1 |
+| **Référence** | CDC v1.3, MAQUETTES v1 |
 
 Conventions : **UC-xx** = cas d'utilisation, **RN-xx** = règle métier, **EC-xx** = écran (cf. `MAQUETTES.md`).
 
@@ -39,10 +39,13 @@ Sélection d'au moins un thème (RN-06) → génération d'un planning jour par 
 Le planning liste les activités par jour (horaire, durée, accès + prix transport, resto à proximité). Chaque activité ouvre une fiche complète : image, texte, préconisations, durée, « ensuite », restaurants à proximité, itinéraire et prix des transports en commun (RN-07).
 
 ### UC-06 — Interagir avec le chatbot et adapter le planning (EC-08)
-L'utilisateur formule un retour en langage naturel. Le chatbot (LLM + contexte du voyage) interprète la demande, applique les modifications au planning et confirme. Historique de conversation conservé par voyage (RN-08, RN-09).
+L'utilisateur formule une question, une recherche de lieu ou un retour en langage naturel. Le chatbot s'appuie sur le contexte du voyage, Google Places, OpenStreetMap et le LLM. Sa réponse contient des actions : consulter une suggestion, ouvrir le portail, choisir un créneau ou valider des opérations ciblées sur le planning. Toute modification reste une proposition jusqu'au clic explicite de l'utilisateur. Historique de conversation conservé par voyage (RN-08, RN-09, RN-12 à RN-15).
 
 ### UC-07 — Gérer l'historique des voyages (EC-01)
 Consulter les voyages **à venir**, **passés**, **archivés** ; ajouter un voyage (UC-01) ; **supprimer** un voyage avorté ; **archiver**/désarchiver un voyage ancien (RN-10, RN-11).
+
+### UC-08 — Consulter le portail de suggestions (EC-09)
+Le voyageur recherche par thème des lieux nommés dans un rayon de 5 km autour de son quartier ou de sa destination. Google Places et OpenStreetMap sont combinés et dédupliqués. Il filtre les fiches par statut, consulte leurs sources et informations pratiques, les enregistre ou les masque, puis choisit un jour et une heure pour les ajouter au planning (RN-12 à RN-15).
 
 ---
 
@@ -57,10 +60,14 @@ Consulter les voyages **à venir**, **passés**, **archivés** ; ajouter un voya
 | RN-05 | Jour de pluie (précipitations ≥ 50 %) : activités extérieures remplacées par des activités couvertes (musées, aquariums, centres commerciaux) quand c'est possible. |
 | RN-06 | Thèmes : au moins 1 requis ; le planning pondère les activités selon les thèmes choisis. |
 | RN-07 | Fiche activité obligatoire : image, description, durée, préconisations, « ensuite », restaurants à proximité, itinéraire + prix des transports en commun. |
-| RN-08 | Chatbot : chaque message de l'utilisateur est interprété dans le contexte du voyage (météo, planning, voyageurs) ; les modifications proposées sont appliquées au planning et journalisées. |
-| RN-09 | Le chatbot ne modifie jamais les données de vol ; il ne fait que réorganiser/remplacer des activités. |
+| RN-08 | Chatbot : chaque message est interprété dans le contexte du voyage ; les modifications sont journalisées comme propositions puis appliquées seulement après validation explicite. |
+| RN-09 | Le chatbot ne modifie jamais les vols, dates ou voyageurs ; il ne fait que proposer des suggestions ou réorganiser des activités. |
 | RN-10 | États d'un voyage : `brouillon` → `planifié` → `en cours` → `passé` ; états terminaux : `avorté` (supprimable), `archivé` (désarchivable). |
 | RN-11 | Suppression d'un voyage avorté = définitive (soft-delete 30 jours puis purge). Archivage = masquage de la vue principale, données conservées. |
+| RN-12 | Les lieux nommés sont recherchés avec Google Places et OpenStreetMap dans un rayon de 5 km ; les doublons proches sont fusionnés et la source est conservée. |
+| RN-13 | Une suggestion documente son lien avec le voyage et sa source. Les idées Mistral AI sont marquées « informations à vérifier » et ne doivent pas inventer de lieu, horaire, tarif ou lien. |
+| RN-14 | Une modification du planning est une opération ciblée validée (identifiant appartenant au voyage, jour, heure, durée et thème). Tout remplacement complet ou opération invalide est refusé. |
+| RN-15 | L'ajout d'une suggestion au planning exige un jour et une heure valides et s'effectue dans une fonction transactionnelle qui crée l'activité, l'élément de planning et le lien de statut. |
 
 ---
 
@@ -74,7 +81,8 @@ Consulter les voyages **à venir**, **passés**, **archivés** ; ajouter un voya
 | `themes` | id, trip_id, theme (enum : musee, gastronomie, visite, bateau, parc, shopping, famille, sport) |
 | `planning_items` | id, trip_id, day_index, start_time, duration_min, activity_id (ref externe ou interne), title, transport_mode, transport_price, transport_duration_min, next_suggestion, notes |
 | `activities` | id, trip_id (nullable), place_id (externe), title, description, image_url, duration_min, lat, lng, tips, nearby_restaurants (jsonb), created_at |
-| `chat_messages` | id, trip_id, role (`user`/`assistant`), content, planning_change (jsonb, nullable), created_at |
+| `suggestions` | id, trip_id, planning_item_id, place_id, dedupe_key, theme, title, description, reason, address, lat, lng, duration_min, price_estimate, price_level, opening_hours, rating, rating_count, image_url, source_name, source_url, external_url, ai_documented, status, created_at, updated_at |
+| `chat_messages` | id, trip_id, role (`user`/`assistant`), content, planning_change (jsonb, nullable), actions (jsonb), created_at |
 
 Stockage images : bucket Supabase `activity-images`.
 
@@ -88,9 +96,11 @@ EC-01 Accueil ──▶ EC-02 Nouveau voyage ──▶ EC-03 Arrivée & départ
      │◀─────────────── UC-07 (archiver/supprimer) ◀───────┘
      ▼
 EC-04 Météo ──▶ EC-05 Thèmes ──▶ EC-06 Planning ──▶ EC-07 Fiche activité
-                                              │
-                                              ▼
-                                        EC-08 Chatbot (retour en boucle sur EC-06)
+                                              │              │
+                                              ▼              ▼
+                                        EC-08 Chatbot ◀──▶ EC-09 Suggestions
+                                              │              │
+                                              └────▶ EC-06 ◀┘
 ```
 
 ---
@@ -102,6 +112,9 @@ EC-04 Météo ──▶ EC-05 Thèmes ──▶ EC-06 Planning ──▶ EC-07 F
 | API météo indisponible | Affiche la dernière météo en cache ; planning généré sans contrainte météo, badge « météo indisponible » |
 | API vol indisponible | Saisie manuelle des horaires (RN-01) |
 | Aucun transport local trouvé pour le quartier | Propose taxi/VTC par défaut + note « données de transport incomplètes » |
-| Chatbot indisponible | Mode dégradé : suggestions rapides prédéfinies, message d'erreur explicite |
+| Chatbot indisponible | Mode dégradé : recherche de lieux et suggestions rapides restent accessibles, message d'erreur explicite |
+| Google Places indisponible ou non configuré | OpenStreetMap prend le relais ; si les deux sources échouent, aucun lieu non vérifié n'est inventé |
+| Mistral indisponible pendant une recherche | Les fiches Google Places / OpenStreetMap sont conservées sans enrichissement rédactionnel IA |
+| Proposition de planning expirée ou invalide | Aucun changement n'est appliqué ; le planning est rechargé et une nouvelle proposition est demandée |
 | Voyage sans thème | Redirection forcée vers EC-05 avant toute génération de planning |
 | Suppression d'un voyage en cours | Interdite ; seuls les voyages `avortés` sont supprimables (RN-10) |

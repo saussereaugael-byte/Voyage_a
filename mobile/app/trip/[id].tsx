@@ -154,24 +154,30 @@ export default function TripDetailScreen() {
         {hasStroller ? <Text style={{ color: '#8a6d1a' }}>👶 Siège auto / poussette : taxi ou VTC équipé conseillé</Text> : null}
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Pressable
           onPress={() => router.push(`/trip/${id}/themes`)}
-          style={{ flex: 1, padding: 14, borderRadius: 10, backgroundColor: '#2f5fd0' }}
+          style={{ flex: 1, minWidth: 140, padding: 14, borderRadius: 10, backgroundColor: '#2f5fd0' }}
         >
           <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>🎯 Thèmes</Text>
         </Pressable>
         <Pressable
           onPress={() => router.push(`/trip/${id}/planning`)}
-          style={{ flex: 1, padding: 14, borderRadius: 10, backgroundColor: '#111' }}
+          style={{ flex: 1, minWidth: 140, padding: 14, borderRadius: 10, backgroundColor: '#111' }}
         >
           <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>📅 Planning</Text>
         </Pressable>
         <Pressable
           onPress={() => router.push(`/trip/${id}/chat`)}
-          style={{ flex: 1, padding: 14, borderRadius: 10, backgroundColor: '#1c7c3d' }}
+          style={{ flex: 1, minWidth: 140, padding: 14, borderRadius: 10, backgroundColor: '#1c7c3d' }}
         >
           <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>💬 Chatbot</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => router.push(`/trip/${id}/suggestions`)}
+          style={{ flex: 1, minWidth: 140, padding: 14, borderRadius: 10, backgroundColor: '#6c4cc4' }}
+        >
+          <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>🧭 Suggestions</Text>
         </Pressable>
       </View>
 

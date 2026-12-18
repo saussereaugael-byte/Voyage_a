@@ -58,7 +58,25 @@ export default function PlanningScreen() {
       keyExtractor={(d) => String(d)}
       contentContainerStyle={{ padding: 16, gap: 12, backgroundColor: '#fff' }}
       ListHeaderComponent={
-        <Text style={{ fontSize: 18, fontWeight: '700' }}>Planning — {trip?.destination}</Text>
+        <View style={{ gap: 10 }}>
+          <Text style={{ fontSize: 18, fontWeight: '700' }}>Planning — {trip?.destination}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push(`/trip/${id}/suggestions`)}
+              style={{ flex: 1, backgroundColor: '#6c4cc4', borderRadius: 9, padding: 11 }}
+            >
+              <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600', fontSize: 12 }}>🧭 Trouver des lieux nommés</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push(`/trip/${id}/chat`)}
+              style={{ flex: 1, backgroundColor: '#1c7c3d', borderRadius: 9, padding: 11 }}
+            >
+              <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600', fontSize: 12 }}>💬 Demander à l’assistant</Text>
+            </Pressable>
+          </View>
+        </View>
       }
       ListEmptyComponent={
         <Text style={{ color: '#999', textAlign: 'center', marginTop: 24 }}>

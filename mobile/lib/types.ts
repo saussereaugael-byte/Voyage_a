@@ -32,3 +32,44 @@ export interface Traveler {
   age: number | null;
   walks: boolean | null;
 }
+
+export type SuggestionTheme =
+  | 'musee'
+  | 'gastronomie'
+  | 'visite'
+  | 'bateau'
+  | 'parc'
+  | 'shopping'
+  | 'famille'
+  | 'sport';
+
+export type SuggestionStatus = 'proposee' | 'enregistree' | 'ignoree' | 'ajoutee';
+
+export interface Suggestion {
+  id: string;
+  trip_id: string;
+  planning_item_id: string | null;
+  place_id: string | null;
+  dedupe_key: string;
+  theme: SuggestionTheme;
+  title: string;
+  description: string;
+  reason: string;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  duration_min: number | null;
+  price_estimate: string | null;
+  price_level: string | null;
+  opening_hours: string | null;
+  rating: number | null;
+  rating_count: number | null;
+  image_url: string | null;
+  source_name: string;
+  source_url: string | null;
+  external_url: string | null;
+  ai_documented: boolean;
+  status: SuggestionStatus;
+  created_at: string;
+  updated_at: string;
+}
