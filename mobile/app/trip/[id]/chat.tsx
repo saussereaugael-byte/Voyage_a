@@ -51,7 +51,13 @@ export default function ChatScreen() {
     if (error) {
       setMessages((prev) => [
         ...prev,
-        { id: `err-${Date.now()}`, role: 'assistant', content: `Erreur : ${error.message}`, planning_change: null, created_at: new Date().toISOString() },
+        {
+          id: `err-${Date.now()}`,
+          role: 'assistant',
+          content: `⚠️ Erreur appel chatbot : ${error.message}. Vérifie que la fonction "chat" est déployée et que le secret MISTRAL_API_KEY est renseigné (voir logs Edge Functions).`,
+          planning_change: null,
+          created_at: new Date().toISOString(),
+        },
       ]);
     }
     await load();
@@ -63,14 +69,15 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: '#fff' }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <FlatList
         ref={listRef}
         data={messages}
         keyExtractor={(m) => m.id}
-        contentContainerStyle={{ padding: 16, gap: 10 }}
+        contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 24 }}
+        keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={
           <Text style={{ color: '#999', textAlign: 'center', marginTop: 24 }}>
