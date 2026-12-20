@@ -69,7 +69,7 @@ export interface Place {
 }
 
 export interface ProviderDiagnostic {
-  provider: "google" | "nominatim" | "photon";
+  provider: "google";
   status: "ok" | "empty" | "not_configured" | "error";
   count: number;
   message: string | null;

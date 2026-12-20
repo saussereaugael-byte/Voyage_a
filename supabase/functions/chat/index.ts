@@ -245,14 +245,9 @@ serve(async (req) => {
           diagnostic.status === "error" ||
           (suggestions.length === 0 && diagnostic.status !== "ok")
         )
-        .map((diagnostic) => {
-          const provider = diagnostic.provider === "google"
-            ? "Google Places"
-            : diagnostic.provider === "nominatim"
-            ? "Nominatim"
-            : "Photon";
-          return `${provider} : ${diagnostic.message ?? diagnostic.status}`;
-        })
+        .map((diagnostic) =>
+          `Google Places : ${diagnostic.message ?? diagnostic.status}`
+        )
         .join(" · ");
       const reply = diagnosticText
         ? `${baseReply}\n\nDiagnostic : ${diagnosticText}`
