@@ -1,3 +1,5 @@
+import type { SuggestionTheme } from './types';
+
 export interface Place {
   id: string;
   name: string;
@@ -266,13 +268,30 @@ function mergePlaces(places: Place[]): Place[] {
 async function nearbyPlaces(city: string, type: string, query: string, limit: number): Promise<Place[]> {
   const destination = city.split(',').pop()?.trim() ?? city;
   const geo = await geocodeCity(city) ?? await geocodeCity(destination);
-  const [google, nominatim] = await Promise.all([
+  const [google, photon] = await Promise.all([
     geo ? googleNearby(geo, type, limit) : Promise.resolve([]),
-    nominatimNearby(city, query, geo, limit),
+    photonNearby(city, query, geo, limit),
   ]);
-  const needsPhoton = nominatim === null || (nominatim.length === 0 && google.length === 0);
-  const photon = needsPhoton ? await photonNearby(city, query, geo, limit) : [];
-  return mergePlaces([...google, ...(nominatim ?? []), ...photon]).slice(0, limit);
+  const nominatim = photon.length === 0 && google.length === 0
+    ? await nominatimNearby(city, query, geo, limit)
+    : null;
+  return mergePlaces([...google, ...photon, ...(nominatim ?? [])]).slice(0, limit);
+}
+
+const THEME_SEARCH: Record<SuggestionTheme, { type: string; query: string }> = {
+  musee: { type: 'museum', query: 'museum' },
+  gastronomie: { type: 'restaurant', query: 'restaurant' },
+  visite: { type: 'tourist_attraction', query: 'tourist attraction' },
+  bateau: { type: 'tourist_attraction', query: 'boat cruise' },
+  parc: { type: 'park', query: 'park' },
+  shopping: { type: 'shopping_mall', query: 'shopping mall' },
+  famille: { type: 'tourist_attraction', query: 'family attraction' },
+  sport: { type: 'park', query: 'sports activity' },
+};
+
+export async function searchPlacesForTheme(city: string, theme: SuggestionTheme, limit = 8): Promise<Place[]> {
+  const search = THEME_SEARCH[theme];
+  return nearbyPlaces(city, search.type, search.query, limit);
 }
 
 export async function nearbyRestaurants(city: string, limit = 5): Promise<Place[]> {

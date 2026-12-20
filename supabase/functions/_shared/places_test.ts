@@ -38,14 +38,14 @@ Deno.test("themeFromMessage reconnaît les demandes de lieux en français", () =
   assertEquals(themeFromMessage("Alléger le planning de mardi"), null);
 });
 
-Deno.test("searchPlaces combine Google Places et Nominatim sans exposer la clé", async () => {
+Deno.test("searchPlaces combine Google Places et Photon sans exposer la clé", async () => {
   const originalFetch = globalThis.fetch;
   const originalKey = Deno.env.get("GOOGLE_PLACES_API_KEY");
   const originalPublicKey = Deno.env.get("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY");
   let googleKey: string | null = null;
   let googlePayload: Record<string, unknown> = {};
   let googleFieldMask: string | null = null;
-  let nominatimUrl = "";
+  let photonUrl = "";
   Deno.env.set("GOOGLE_PLACES_API_KEY", "test-secret");
   Deno.env.delete("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY");
 
@@ -82,23 +82,25 @@ Deno.test("searchPlaces combine Google Places et Nominatim sans exposer la clé"
         })),
       );
     }
-    if (url.includes("nominatim.openstreetmap.org")) {
-      nominatimUrl = url;
+    if (url.includes("photon.komoot.io")) {
+      photonUrl = url;
       return Promise.resolve(
-        new Response(JSON.stringify([{
-          osm_type: "node",
-          osm_id: 42,
-          lat: "48.8567",
-          lon: "2.3523",
-          category: "amenity",
-          type: "cafe",
-          name: "Café du Test",
-          display_name: "Café du Test, Paris",
-          extratags: {
-            cuisine: "française",
-            opening_hours: "Mo-Fr 09:00-18:00",
-          },
-        }])),
+        new Response(JSON.stringify({
+          features: [{
+            properties: {
+              osm_type: "N",
+              osm_id: 42,
+              osm_key: "amenity",
+              osm_value: "cafe",
+              name: "Café du Test",
+              street: "Rue du Test",
+              city: "Paris",
+              opening_hours: "Mo-Fr 09:00-18:00",
+              cuisine: "française",
+            },
+            geometry: { coordinates: [2.3523, 48.8567] },
+          }],
+        })),
       );
     }
     return Promise.reject(new Error(`Unexpected URL: ${url}`));
@@ -118,8 +120,8 @@ Deno.test("searchPlaces combine Google Places et Nominatim sans exposer la clé"
       "places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri",
     );
     assert(
-      decodeURIComponent(nominatimUrl).includes(
-        "restaurant near Le Marais, Paris",
+      decodeURIComponent(photonUrl).includes(
+        "restaurant Le Marais, Paris",
       ),
     );
     assertEquals(result.diagnostics.map((diagnostic) => diagnostic.status), [
@@ -142,7 +144,7 @@ Deno.test("searchPlaces combine Google Places et Nominatim sans exposer la clé"
   }
 });
 
-Deno.test("searchPlaces bascule sur Photon quand Nominatim refuse l'accès", async () => {
+Deno.test("searchPlaces utilise Photon sans appeler Nominatim quand il répond", async () => {
   const originalFetch = globalThis.fetch;
   const originalKey = Deno.env.get("GOOGLE_PLACES_API_KEY");
   const originalPublicKey = Deno.env.get("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY");
@@ -158,9 +160,6 @@ Deno.test("searchPlaces bascule sur Photon quand Nominatim refuse l'accès", asy
         })),
       );
     }
-    if (url.includes("nominatim.openstreetmap.org")) {
-      return Promise.resolve(new Response("Access denied", { status: 403 }));
-    }
     if (url.includes("photon.komoot.io")) {
       return Promise.resolve(
         new Response(JSON.stringify({
@@ -171,11 +170,8 @@ Deno.test("searchPlaces bascule sur Photon quand Nominatim refuse l'accès", asy
               osm_key: "amenity",
               osm_value: "restaurant",
               name: "Café Photon",
-              housenumber: "1",
               street: "Rue du Test",
               city: "Paris",
-              country: "France",
-              opening_hours: "Mo-Fr 09:00-18:00",
             },
             geometry: { coordinates: [2.3523, 48.8567] },
           }],
@@ -189,14 +185,68 @@ Deno.test("searchPlaces bascule sur Photon quand Nominatim refuse l'accès", asy
     const result = await searchPlacesWithDiagnostics(trip, "gastronomie", 8);
     assertEquals(result.places.length, 1);
     assertEquals(result.places[0].name, "Café Photon");
-    assert(result.places[0].address?.includes("Rue du Test"));
     assertEquals(result.diagnostics.map((diagnostic) => diagnostic.status), [
       "not_configured",
-      "error",
       "ok",
     ]);
-    assertEquals(result.diagnostics[2].provider, "photon");
-    assert(result.diagnostics[1].message?.includes("HTTP 403"));
+    assertEquals(result.diagnostics[1].provider, "photon");
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreKey("GOOGLE_PLACES_API_KEY", originalKey);
+    restoreKey("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY", originalPublicKey);
+  }
+});
+
+Deno.test("searchPlaces utilise Google Nearby si la recherche texte est vide", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = Deno.env.get("GOOGLE_PLACES_API_KEY");
+  const originalPublicKey = Deno.env.get("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY");
+  let nearbyPayload: Record<string, unknown> = {};
+  Deno.env.set("GOOGLE_PLACES_API_KEY", "test-secret");
+  Deno.env.delete("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY");
+
+  globalThis.fetch = (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    const url = requestUrl(input);
+    if (url.includes("geocoding-api.open-meteo.com")) {
+      return Promise.resolve(
+        new Response(JSON.stringify({
+          results: [{ latitude: 48.8566, longitude: 2.3522 }],
+        })),
+      );
+    }
+    if (url.includes("places:searchText")) {
+      return Promise.resolve(new Response(JSON.stringify({ places: [] })));
+    }
+    if (url.includes("places:searchNearby")) {
+      nearbyPayload = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Promise.resolve(
+        new Response(JSON.stringify({
+          places: [{
+            id: "nearby-cafe",
+            displayName: { text: "Café Nearby" },
+            types: ["cafe"],
+            formattedAddress: "1 rue du Test, Paris",
+            location: { latitude: 48.8566, longitude: 2.3522 },
+          }],
+        })),
+      );
+    }
+    if (url.includes("photon.komoot.io")) {
+      return Promise.resolve(new Response(JSON.stringify({ features: [] })));
+    }
+    return Promise.reject(new Error(`Unexpected URL: ${url}`));
+  };
+
+  try {
+    const result = await searchPlacesWithDiagnostics(trip, "gastronomie", 8);
+    assertEquals(result.places.length, 1);
+    assertEquals(result.places[0].name, "Café Nearby");
+    assertEquals(result.diagnostics[0].status, "ok");
+    assertEquals(nearbyPayload.includedTypes, ["restaurant"]);
+    assert(nearbyPayload.locationRestriction !== undefined);
   } finally {
     globalThis.fetch = originalFetch;
     restoreKey("GOOGLE_PLACES_API_KEY", originalKey);

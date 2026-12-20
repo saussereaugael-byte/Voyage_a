@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import SuggestionCard from '../../../components/SuggestionCard';
+import { searchAndSaveDeviceSuggestions } from '../../../lib/deviceSuggestions';
 import { functionErrorMessage } from '../../../lib/functionError';
 import { THEMES, tripDays } from '../../../lib/planner';
 import { supabase } from '../../../lib/supabase';
@@ -17,7 +18,7 @@ type StatusFilter = 'decouvertes' | 'enregistrees' | 'ajoutees' | 'masquees';
 type ThemeFilter = SuggestionTheme | 'tous';
 
 interface ProviderDiagnostic {
-  provider: 'google' | 'nominatim' | 'photon';
+  provider: 'google' | 'nominatim' | 'photon' | 'device';
   status: 'ok' | 'empty' | 'not_configured' | 'error';
   count: number;
   message: string | null;
@@ -83,16 +84,38 @@ export default function SuggestionsScreen() {
     setError(null);
     setMessage(null);
     setDiagnostics([]);
+    const theme = themeFilter === 'tous' ? 'visite' : themeFilter;
     try {
-      const { data, error: searchError } = await supabase.functions.invoke('suggestions', {
-        body: { trip_id: id, theme: themeFilter === 'tous' ? 'visite' : themeFilter },
-      });
-      if (searchError) {
-        setError(await functionErrorMessage(searchError));
+      let serverData: { suggestions?: Suggestion[]; diagnostics?: ProviderDiagnostic[]; message?: string } | null = null;
+      let serverFailed = false;
+      try {
+        const { data, error } = await supabase.functions.invoke('suggestions', {
+          body: { trip_id: id, theme },
+        });
+        serverData = data;
+        serverFailed = Boolean(error);
+      } catch {
+        serverFailed = true;
+      }
+      if (!serverFailed && serverData?.suggestions?.length) {
+        setDiagnostics(Array.isArray(serverData.diagnostics) ? serverData.diagnostics : []);
+        setMessage(serverData.message ?? 'Recherche terminée.');
+        setStatusFilter('decouvertes');
+        await load();
         return;
       }
-      setDiagnostics(Array.isArray(data?.diagnostics) ? data.diagnostics as ProviderDiagnostic[] : []);
-      setMessage(data?.message ?? 'Recherche terminée.');
+      if (!trip) throw new Error('Voyage introuvable pour lancer la recherche depuis votre appareil.');
+      const result = await searchAndSaveDeviceSuggestions(supabase, trip, theme);
+      setDiagnostics([
+        ...(serverData?.diagnostics ?? []),
+        {
+          provider: 'device',
+          status: result.suggestions.length ? 'ok' : 'error',
+          count: result.suggestions.length,
+          message: result.message,
+        },
+      ]);
+      setMessage(result.message);
       setStatusFilter('decouvertes');
       await load();
     } catch (cause) {
@@ -211,7 +234,7 @@ export default function SuggestionsScreen() {
           accessibilityHint="Appui long pour copier ce diagnostic"
           style={{ color: diagnostic.status === 'error' ? '#c0392b' : diagnostic.status === 'ok' ? '#1c7c3d' : '#8a6d1a', fontSize: 12 }}
         >
-          {diagnostic.provider === 'google' ? 'Google Places' : diagnostic.provider === 'nominatim' ? 'OpenStreetMap/Nominatim' : 'OpenStreetMap/Photon'} : {diagnostic.status === 'ok' ? `${diagnostic.count} résultat(s)` : diagnostic.message ?? diagnostic.status}
+          {diagnostic.provider === 'device' ? 'Recherche depuis votre appareil' : diagnostic.provider === 'google' ? 'Google Places' : diagnostic.provider === 'nominatim' ? 'OpenStreetMap/Nominatim' : 'OpenStreetMap/Photon'} : {diagnostic.status === 'ok' ? `${diagnostic.count} résultat(s)` : diagnostic.message ?? diagnostic.status}
         </Text>
       ))}
       {loading ? <ActivityIndicator style={{ marginTop: 24 }} /> : null}

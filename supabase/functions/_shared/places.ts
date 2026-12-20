@@ -166,6 +166,17 @@ const THEME_LABELS: Record<SuggestionTheme, string> = {
   sport: "Sport et plein air",
 };
 
+const GOOGLE_TYPES: Record<SuggestionTheme, string> = {
+  musee: "museum",
+  gastronomie: "restaurant",
+  visite: "tourist_attraction",
+  bateau: "tourist_attraction",
+  parc: "park",
+  shopping: "shopping_mall",
+  famille: "tourist_attraction",
+  sport: "park",
+};
+
 const GOOGLE_QUERIES: Record<SuggestionTheme, string> = {
   musee: "musée",
   gastronomie: "restaurant",
@@ -391,6 +402,9 @@ async function searchGoogle(
           ) <= 5000
       )
       .slice(0, limit);
+    if (places.length === 0) {
+      return await searchGoogleNearby(trip, theme, geo, limit, apiKey);
+    }
     return {
       places,
       diagnostic: {
@@ -398,6 +412,90 @@ async function searchGoogle(
         status: places.length ? "ok" : "empty",
         count: places.length,
         message: places.length ? null : "Aucun résultat Google Places.",
+      },
+    };
+  } catch (error) {
+    if (publicError(error).startsWith("HTTP 400")) {
+      return await searchGoogleNearby(trip, theme, geo, limit, apiKey);
+    }
+    return {
+      places: [],
+      diagnostic: {
+        provider: "google",
+        status: "error",
+        count: 0,
+        message: publicError(error),
+      },
+    };
+  }
+}
+
+async function searchGoogleNearby(
+  trip: TripPlaceContext,
+  theme: SuggestionTheme,
+  geo: GeoPoint,
+  limit: number,
+  apiKey: string,
+): Promise<ProviderResult> {
+  try {
+    const json = await fetchJson<GoogleResponse>(
+      "https://places.googleapis.com/v1/places:searchNearby",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": apiKey,
+          "X-Goog-FieldMask": [
+            "places.id",
+            "places.displayName",
+            "places.types",
+            "places.formattedAddress",
+            "places.location",
+            "places.googleMapsUri",
+          ].join(","),
+        },
+        body: JSON.stringify({
+          includedTypes: [GOOGLE_TYPES[theme]],
+          maxResultCount: Math.min(Math.max(limit, 1), 20),
+          locationRestriction: {
+            circle: { center: geo, radius: 5000 },
+          },
+        }),
+      },
+    );
+    const places = (json.places ?? [])
+      .filter((place) => Boolean(place.id && place.displayName?.text))
+      .map((place): Place => ({
+        id: `google:${place.id ?? ""}`,
+        name: place.displayName?.text ?? "",
+        kind: place.types?.[0] ?? THEME_LABELS[theme],
+        description: null,
+        address: place.formattedAddress ?? null,
+        lat: typeof place.location?.latitude === "number"
+          ? place.location.latitude
+          : null,
+        lng: typeof place.location?.longitude === "number"
+          ? place.location.longitude
+          : null,
+        openingHours: null,
+        priceLevel: null,
+        rating: null,
+        ratingCount: null,
+        source: "google",
+        sourceName: "Google Places",
+        sourceUrl: safeUrl(place.googleMapsUri ?? null),
+        externalUrl: null,
+      }))
+      .slice(0, limit);
+    return {
+      places,
+      diagnostic: {
+        provider: "google",
+        status: places.length ? "ok" : "empty",
+        count: places.length,
+        message: places.length
+          ? null
+          : `Aucun résultat Google Places à proximité de ${locality(trip)}.`,
       },
     };
   } catch (error) {
@@ -686,25 +784,25 @@ export async function searchPlacesWithDiagnostics(
 ): Promise<PlaceSearchResult> {
   const resultLimit = Math.max(1, limit);
   const geo = await locateTrip(trip);
-  const [google, nominatim] = await Promise.all([
+  const [google, photon] = await Promise.all([
     searchGoogle(trip, theme, geo, resultLimit),
-    searchNominatim(trip, theme, geo, resultLimit),
+    searchPhoton(trip, theme, geo, resultLimit),
   ]);
-  const needsPhoton = nominatim.diagnostic.status === "error" ||
-    (google.places.length === 0 && nominatim.places.length === 0);
-  const photon = needsPhoton
-    ? await searchPhoton(trip, theme, geo, resultLimit)
+  const needsNominatim = photon.diagnostic.status === "error" ||
+    (google.places.length === 0 && photon.places.length === 0);
+  const nominatim = needsNominatim
+    ? await searchNominatim(trip, theme, geo, resultLimit)
     : null;
-  const osmPlaces = nominatim.places.length
-    ? nominatim.places
-    : photon?.places ?? [];
+  const osmPlaces = photon.places.length
+    ? photon.places
+    : nominatim?.places ?? [];
   const merged = mergePlaces([...google.places, ...osmPlaces]);
   return {
     places: selectPlaces(merged, resultLimit),
     diagnostics: [
       google.diagnostic,
-      nominatim.diagnostic,
-      ...(photon ? [photon.diagnostic] : []),
+      photon.diagnostic,
+      ...(nominatim ? [nominatim.diagnostic] : []),
     ],
   };
 }
