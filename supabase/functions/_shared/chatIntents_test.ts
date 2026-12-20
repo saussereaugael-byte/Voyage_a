@@ -1,10 +1,12 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   directSearchTheme,
+  isInternalReasoningReply,
   isNearbyLocationSearch,
   isRefusalReply,
   isTravelRequest,
   parseDestinationRequest,
+  parsePlaceQuery,
 } from "./chatIntents.ts";
 
 Deno.test("directSearchTheme route les demandes concrètes vers les lieux", () => {
@@ -25,6 +27,14 @@ Deno.test("le chat distingue ajout de destination et recherche de zones", () => 
     destination: "Burano",
     neighborhood: null,
   });
+  assertEquals(
+    parseDestinationRequest("Ajoute Pont des soupirs comme destination"),
+    {
+      title: "Pont des soupirs",
+      destination: "Pont des soupirs",
+      neighborhood: null,
+    },
+  );
   assertEquals(parseDestinationRequest("Je veux explorer San Marco"), {
     title: "San Marco",
     destination: "San Marco",
@@ -56,6 +66,31 @@ Deno.test("le chat distingue ajout de destination et recherche de zones", () => 
   );
   assertEquals(
     isNearbyLocationSearch("Recherche des restaurants à Venise"),
+    false,
+  );
+});
+
+Deno.test("un lieu seul demande une clarification sans exposer le raisonnement IA", () => {
+  assertEquals(parsePlaceQuery("Pont des soupirs?"), "Pont des soupirs");
+  assertEquals(parsePlaceQuery("Burano ?"), "Burano");
+  assertEquals(parsePlaceQuery("Bonjour ?"), null);
+  assertEquals(parsePlaceQuery("Restaurant ?"), null);
+  assertEquals(parsePlaceQuery("Comment aller à Burano ?"), null);
+  assertEquals(
+    parsePlaceQuery("Donne-moi des informations sur Burano ?"),
+    null,
+  );
+  assertEquals(parsePlaceQuery("Ajoute Burano comme destination"), null);
+  assertEquals(
+    isInternalReasoningReply("Analyse : l’utilisateur veut une excursion"),
+    true,
+  );
+  assertEquals(
+    isInternalReasoningReply('```json\n{"reasoning":"secret"}'),
+    true,
+  );
+  assertEquals(
+    isInternalReasoningReply("Veux-tu créer cette excursion ?"),
     false,
   );
 });
