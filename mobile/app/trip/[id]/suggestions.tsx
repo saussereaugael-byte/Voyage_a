@@ -17,7 +17,7 @@ type StatusFilter = 'decouvertes' | 'enregistrees' | 'ajoutees' | 'masquees';
 type ThemeFilter = SuggestionTheme | 'tous';
 
 interface ProviderDiagnostic {
-  provider: 'google' | 'nominatim';
+  provider: 'google' | 'nominatim' | 'photon';
   status: 'ok' | 'empty' | 'not_configured' | 'error';
   count: number;
   message: string | null;
@@ -190,13 +190,28 @@ export default function SuggestionsScreen() {
       </ScrollView>
 
       {message ? <Text style={{ color: '#1c7c3d' }}>{message}</Text> : null}
-      {error ? <Text style={{ color: '#c0392b' }}>{error}</Text> : null}
+      {error ? (
+        <>
+          <Text
+            selectable
+            accessibilityHint="Appui long pour copier le message d’erreur"
+            style={{ color: '#c0392b' }}
+          >
+            {error}
+          </Text>
+          <Text style={{ color: '#777', fontSize: 11 }}>
+            Maintiens le message d’erreur pour le copier.
+          </Text>
+        </>
+      ) : null}
       {diagnostics.map((diagnostic) => (
         <Text
           key={diagnostic.provider}
+          selectable
+          accessibilityHint="Appui long pour copier ce diagnostic"
           style={{ color: diagnostic.status === 'error' ? '#c0392b' : diagnostic.status === 'ok' ? '#1c7c3d' : '#8a6d1a', fontSize: 12 }}
         >
-          {diagnostic.provider === 'google' ? 'Google Places' : 'OpenStreetMap/Nominatim'} : {diagnostic.status === 'ok' ? `${diagnostic.count} résultat(s)` : diagnostic.message ?? diagnostic.status}
+          {diagnostic.provider === 'google' ? 'Google Places' : diagnostic.provider === 'nominatim' ? 'OpenStreetMap/Nominatim' : 'OpenStreetMap/Photon'} : {diagnostic.status === 'ok' ? `${diagnostic.count} résultat(s)` : diagnostic.message ?? diagnostic.status}
         </Text>
       ))}
       {loading ? <ActivityIndicator style={{ marginTop: 24 }} /> : null}
