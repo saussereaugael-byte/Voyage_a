@@ -3,26 +3,28 @@ import {
   createClient,
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2.120.1";
-import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/ai.ts";
+import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/ai.ts";
 import {
   directSearchTheme,
   isRefusalReply,
   isTravelRequest,
   normalized,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/chatIntents.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/chatIntents.ts";
 import {
   normalizeOperations,
   type PlanningRow,
   tripDayCount,
   type TripPlanningContext,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/planning.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/planning.ts";
 import {
   isSuggestionTheme,
   saveSuggestions,
   searchAndSaveSuggestionsWithDiagnostics,
   type SuggestionInput,
   type SuggestionTheme,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/places.ts";
+  tripAreaName,
+  tripLocality,
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/places.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -233,12 +235,12 @@ serve(async (req) => {
       ).join(", ");
       const baseReply = suggestions.length
         ? `J’ai trouvé ${suggestions.length} lieu(x) nommé(s) près de ${
-          trip.neighborhood ?? trip.destination
+          tripAreaName(trip)
         }${
           names ? `, dont ${names}` : ""
         }. Tu peux les consulter, les enregistrer ou les ajouter au planning.`
         : `Je n’ai pas trouvé de lieu nommé assez fiable près de ${
-          trip.neighborhood ?? trip.destination
+          tripAreaName(trip)
         }. Tu peux relancer la recherche depuis le portail de suggestions.`;
       const diagnosticText = diagnostics
         .filter((diagnostic) =>
@@ -318,7 +320,8 @@ serve(async (req) => {
         depart: trip.departure_datetime,
         retour: trip.return_departure_datetime,
       },
-      quartier: trip.neighborhood,
+      quartier: tripLocality(trip),
+      quartier_residence: trip.neighborhood,
       voyageurs: travelers,
       themes_par_jour: dayThemes,
       nombre_de_jours: tripDayCount(trip, planningRows),
