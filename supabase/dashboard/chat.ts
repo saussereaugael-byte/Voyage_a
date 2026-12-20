@@ -3,28 +3,31 @@ import {
   createClient,
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2.120.1";
-import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/ai.ts";
+import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/c6838a27612567a096888b7eae148c701804cc77/supabase/functions/_shared/ai.ts";
 import {
   directSearchTheme,
+  isNearbyLocationSearch,
   isRefusalReply,
   isTravelRequest,
   normalized,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/chatIntents.ts";
+  parseDestinationRequest,
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/c6838a27612567a096888b7eae148c701804cc77/supabase/functions/_shared/chatIntents.ts";
 import {
   normalizeOperations,
   type PlanningRow,
   tripDayCount,
   type TripPlanningContext,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/planning.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/c6838a27612567a096888b7eae148c701804cc77/supabase/functions/_shared/planning.ts";
 import {
   isSuggestionTheme,
   saveSuggestions,
   searchAndSaveSuggestionsWithDiagnostics,
+  searchNearbyLocations,
   type SuggestionInput,
   type SuggestionTheme,
   tripAreaName,
   tripLocality,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/places.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/c6838a27612567a096888b7eae148c701804cc77/supabase/functions/_shared/places.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -37,6 +40,13 @@ interface ChatAction {
   label: string;
   suggestion_id?: string;
   theme?: SuggestionTheme;
+}
+
+interface ExcursionRow {
+  id: string;
+  title: string;
+  destination: string;
+  neighborhood: string | null;
 }
 
 function json(body: unknown, status = 200) {
@@ -221,6 +231,121 @@ serve(async (req) => {
 
     const message = cleanText(body.message, 4000);
     if (!message) return json({ error: "message_required" }, 400);
+
+    const respondWithChatText = async (
+      reply: string,
+      actions: ChatAction[] = [],
+      extra: Record<string, unknown> = {},
+    ) => {
+      const { error: userError } = await supabase.from("chat_messages").insert({
+        trip_id: tripId,
+        role: "user",
+        content: message,
+      });
+      if (userError) throw new Error(userError.message);
+      const { data: assistant, error: insertError } = await supabase
+        .from("chat_messages")
+        .insert({
+          trip_id: tripId,
+          role: "assistant",
+          content: reply,
+          actions,
+          planning_change: null,
+        })
+        .select("*")
+        .single();
+      if (insertError) throw new Error(insertError.message);
+      return json({ reply, actions, ...extra, message: assistant });
+    };
+
+    const destinationRequest = parseDestinationRequest(message);
+    if (destinationRequest) {
+      const { data: excursionData, error: excursionError } = await supabase
+        .from("excursions")
+        .select("id, title, destination, neighborhood")
+        .eq("trip_id", tripId)
+        .order("created_at");
+      if (excursionError) throw new Error(excursionError.message);
+      const excursions = (excursionData ?? []) as ExcursionRow[];
+      const requestTitle = normalized(destinationRequest.title.trim());
+      const requestDestination = normalized(
+        destinationRequest.destination.trim(),
+      );
+      const requestNeighborhood = normalized(
+        (destinationRequest.neighborhood ?? "").trim(),
+      );
+      const duplicate = excursions.find((excursion) => {
+        const sameTitle = normalized(excursion.title.trim()) === requestTitle;
+        const samePlace =
+          normalized(excursion.destination.trim()) === requestDestination &&
+          normalized((excursion.neighborhood ?? "").trim()) ===
+            requestNeighborhood;
+        return sameTitle || samePlace;
+      });
+      let excursion = duplicate;
+      const created = !duplicate;
+      if (!excursion) {
+        const { data, error: insertError } = await supabase
+          .from("excursions")
+          .insert({
+            trip_id: tripId,
+            title: destinationRequest.title,
+            destination: destinationRequest.destination,
+            neighborhood: destinationRequest.neighborhood,
+            notes: "Ajoutée depuis le chat",
+          })
+          .select("*")
+          .single();
+        if (insertError || !data) {
+          throw new Error(insertError?.message ?? "Excursion non créée");
+        }
+        excursion = data as ExcursionRow;
+      }
+      const reply = created
+        ? `« ${excursion.title} » a été ajoutée à tes excursions. Tu peux maintenant lancer des suggestions pour cette destination.`
+        : `« ${excursion.title} » fait déjà partie de tes excursions.`;
+      return await respondWithChatText(
+        reply,
+        [{
+          type: "open_suggestions",
+          label: "Ouvrir les excursions",
+          theme: "visite",
+        }],
+        { excursion },
+      );
+    }
+
+    if (isNearbyLocationSearch(message)) {
+      const result = await searchNearbyLocations(trip, 6);
+      const names = result.places.map((place) => place.name);
+      const baseReply = names.length
+        ? `Voici des quartiers et villes proches de ${tripLocality(trip)} :\n${
+          names.map((name, index) => `${index + 1}. ${name}`).join("\n")
+        }\n\nPour en ajouter une, réponds « Ajoute [nom] comme destination », par exemple « Ajoute ${
+          names[0]
+        } comme destination ».`
+        : `Aucun quartier ou ville proche n’a été trouvé autour de ${
+          tripLocality(trip)
+        }. Tu peux aussi saisir directement « Ajoute [nom] comme destination ».`;
+      const diagnosticText = result.diagnostics
+        .filter((diagnostic) => diagnostic.status !== "ok")
+        .map((diagnostic) =>
+          `Google Places : ${diagnostic.message ?? diagnostic.status}`
+        )
+        .join(" · ");
+      const reply = diagnosticText
+        ? `${baseReply}\n\nDiagnostic : ${diagnosticText}`
+        : baseReply;
+      return await respondWithChatText(
+        reply,
+        [{
+          type: "open_suggestions",
+          label: "Gérer les excursions",
+          theme: "visite",
+        }],
+        { locations: result.places, diagnostics: result.diagnostics },
+      );
+    }
 
     const respondWithPlaces = async (theme: SuggestionTheme) => {
       const { suggestions, diagnostics } =

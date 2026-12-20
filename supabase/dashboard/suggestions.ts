@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.1";
-import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/ai.ts";
+import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/c6838a27612567a096888b7eae148c701804cc77/supabase/functions/_shared/ai.ts";
 import {
   isSuggestionTheme,
   placeToSuggestion,
@@ -10,7 +10,7 @@ import {
   type SuggestionTheme,
   tripLocality,
   type TripPlaceContext,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/places.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/c6838a27612567a096888b7eae148c701804cc77/supabase/functions/_shared/places.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
