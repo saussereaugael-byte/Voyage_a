@@ -3,19 +3,19 @@ import {
   createClient,
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2.120.1";
-import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/ai.ts";
+import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/ai.ts";
 import {
   directSearchTheme,
   isRefusalReply,
   isTravelRequest,
   normalized,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/chatIntents.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/chatIntents.ts";
 import {
   normalizeOperations,
   type PlanningRow,
   tripDayCount,
   type TripPlanningContext,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/planning.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/planning.ts";
 import {
   isSuggestionTheme,
   saveSuggestions,
@@ -24,7 +24,7 @@ import {
   type SuggestionTheme,
   tripAreaName,
   tripLocality,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/places.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/6be8dbbdd7146896c6900c6a6d732f37419ad61a/supabase/functions/_shared/places.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
