@@ -109,7 +109,7 @@ export default function ChatScreen() {
         if (error) {
           failure = await functionErrorMessage(error);
           shouldUseDeviceFallback = canUseDeviceFallback;
-        } else if (typeof data?.reply === 'string' && /je ne peux|pas trouvé|pas compris/i.test(data.reply)) {
+        } else if (typeof data?.reply === 'string' && /je ne peux|pas compris|pas trouvé de lieu/i.test(data.reply)) {
           shouldUseDeviceFallback = canUseDeviceFallback;
         }
       } catch (cause) {
@@ -212,11 +212,12 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: '#fff' }}
-      behavior="padding"
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <FlatList
         ref={listRef}
+        style={{ flex: 1 }}
         data={messages}
         keyExtractor={(message) => message.id}
         contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24, flexGrow: 1 }}
@@ -290,7 +291,7 @@ export default function ChatScreen() {
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ gap: 7, paddingHorizontal: 12, paddingBottom: 9 }}
-        style={{ maxHeight: 48, borderTopWidth: 1, borderColor: '#eee' }}
+        style={{ height: 48, flexShrink: 0, borderTopWidth: 1, borderColor: '#eee' }}
       >
         {QUICK_REQUESTS.map((request) => (
           <Pressable
@@ -306,6 +307,7 @@ export default function ChatScreen() {
       </ScrollView>
       <View
         style={{
+          flexShrink: 0,
           flexDirection: 'row',
           gap: 8,
           padding: 12,

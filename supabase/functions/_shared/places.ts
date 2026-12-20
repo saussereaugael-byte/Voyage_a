@@ -23,6 +23,7 @@ export interface TripPlaceContext {
 
 export interface SuggestionInput {
   trip_id: string;
+  excursion_id?: string | null;
   place_id: string | null;
   dedupe_key: string;
   theme: SuggestionTheme;
@@ -501,6 +502,141 @@ async function searchGoogleNearby(
   }
 }
 
+const LOCATION_TYPES = new Set([
+  "neighborhood",
+  "sublocality",
+  "sublocality_level_1",
+  "locality",
+  "administrative_area_level_1",
+  "administrative_area_level_2",
+  "city",
+  "town",
+  "village",
+  "borough",
+  "postal_town",
+  "island",
+]);
+
+function normalizedLocation(value: string): string {
+  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+export async function searchNearbyLocations(
+  trip: TripPlaceContext,
+  limit = 6,
+): Promise<PlaceSearchResult> {
+  const apiKey = Deno.env.get("GOOGLE_PLACES_API_KEY") ??
+    Deno.env.get("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY") ?? "";
+  if (!apiKey) {
+    return {
+      places: [],
+      diagnostics: [{
+        provider: "google",
+        status: "not_configured",
+        count: 0,
+        message: "Clé GOOGLE_PLACES_API_KEY non configurée dans Supabase.",
+      }],
+    };
+  }
+  const geo = await locateTrip(trip);
+  const queries = [
+    `quartiers et villes à proximité de ${tripLocality(trip)}`,
+    `villes et villages près de ${excursionDestination(trip)}`,
+  ];
+  try {
+    for (const textQuery of queries) {
+      const json = await fetchJson<GoogleResponse>(
+        "https://places.googleapis.com/v1/places:searchText",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": apiKey,
+            "X-Goog-FieldMask": [
+              "places.id",
+              "places.displayName",
+              "places.types",
+              "places.formattedAddress",
+              "places.location",
+              "places.googleMapsUri",
+            ].join(","),
+          },
+          body: JSON.stringify({ textQuery }),
+        },
+      );
+      const currentArea = normalizedLocation(tripAreaName(trip));
+      const places = (json.places ?? [])
+        .filter((place) =>
+          Boolean(place.id && place.displayName?.text) &&
+          place.types?.some((type) => LOCATION_TYPES.has(type))
+        )
+        .filter((place) =>
+          normalizedLocation(place.displayName?.text ?? "") !== currentArea
+        )
+        .filter((place) => {
+          if (
+            !geo || typeof place.location?.latitude !== "number" ||
+            typeof place.location.longitude !== "number"
+          ) return false;
+          return coordinatesDistanceMeters(
+            place.location.latitude,
+            place.location.longitude,
+            geo.latitude,
+            geo.longitude,
+          ) <= 25000;
+        })
+        .map((place): Place => ({
+          id: `google:${place.id ?? ""}`,
+          name: place.displayName?.text ?? "",
+          kind: place.types?.find((type) => LOCATION_TYPES.has(type)) ?? "zone",
+          description: "Zone géographique proposée par Google Places.",
+          address: place.formattedAddress ?? null,
+          lat: place.location?.latitude ?? null,
+          lng: place.location?.longitude ?? null,
+          openingHours: null,
+          priceLevel: null,
+          rating: null,
+          ratingCount: null,
+          source: "google",
+          sourceName: "Google Places",
+          sourceUrl: safeUrl(place.googleMapsUri ?? null),
+          externalUrl: null,
+        }))
+        .slice(0, Math.max(1, limit));
+      if (places.length > 0) {
+        return {
+          places,
+          diagnostics: [{
+            provider: "google",
+            status: "ok",
+            count: places.length,
+            message: null,
+          }],
+        };
+      }
+    }
+    return {
+      places: [],
+      diagnostics: [{
+        provider: "google",
+        status: "empty",
+        count: 0,
+        message: "Aucun quartier ou ville proche trouvé.",
+      }],
+    };
+  } catch (error) {
+    return {
+      places: [],
+      diagnostics: [{
+        provider: "google",
+        status: "error",
+        count: 0,
+        message: publicError(error),
+      }],
+    };
+  }
+}
+
 function coordinatesDistanceMeters(
   aLat: number,
   aLng: number,
@@ -538,10 +674,12 @@ export function placeToSuggestion(
   place: Place,
   trip: TripPlaceContext,
   theme: SuggestionTheme,
+  excursionId: string | null = null,
 ): SuggestionInput {
   const placeLocality = tripAreaName(trip);
   return {
     trip_id: trip.id,
+    excursion_id: excursionId,
     place_id: place.id,
     dedupe_key: place.id,
     theme,
@@ -578,6 +716,7 @@ export async function saveSuggestions(
     .upsert(
       suggestions.map((suggestion) => ({
         ...suggestion,
+        excursion_id: suggestion.excursion_id ?? null,
         updated_at: new Date().toISOString(),
       })),
       { onConflict: "trip_id,dedupe_key" },

@@ -52,16 +52,11 @@ Activer **Places API (New)** pour la clé Google serveur. `GOOGLE_PLACES_API_KEY
 
 Les fonctions utilisent la clé anon et le JWT de l’utilisateur ; les politiques RLS et la vérification explicite du propriétaire du voyage s’appliquent aux lectures et écritures.
 
-## Zone d’excursion
+## Excursions multiples
 
-Les champs `destination` et `neighborhood` décrivent le séjour. Les champs optionnels `excursion_destination` et `excursion_neighborhood` définissent une autre zone pour les suggestions et les recherches du chat, sans modifier le lieu de résidence. Ils sont modifiables dans le formulaire de voyage et dans le portail de suggestions ; lorsqu’ils sont vides, la zone du séjour est utilisée.
+La table `excursions` permet de créer plusieurs excursions par voyage, avec un titre, une ville, un quartier, un jour et un horaire optionnels. Les colonnes `suggestions.excursion_id` et `planning_items.excursion_id` relient chaque recherche et chaque activité à l’excursion choisie. Le portail permet de créer les excursions et de sélectionner celle utilisée pour la prochaine recherche.
 
-Pour une base existante, appliquer :
-
-```sql
-alter table public.trips add column if not exists excursion_destination text;
-alter table public.trips add column if not exists excursion_neighborhood text;
-```
+Les anciennes colonnes `trips.excursion_destination` et `trips.excursion_neighborhood` sont conservées pour la compatibilité et migrées vers une excursion « Zone principale ». Pour une base existante, rejouer tout `supabase/schema.sql` : le script est idempotent et crée la table, les liens, les index et la politique RLS sans supprimer les données.
 
 ## Vérifications
 

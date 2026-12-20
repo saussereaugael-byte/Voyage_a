@@ -1,3 +1,16 @@
+export interface Excursion {
+  id: string;
+  trip_id: string;
+  title: string;
+  destination: string;
+  neighborhood: string | null;
+  day_index: number | null;
+  start_time: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type TripStatus =
   | 'brouillon'
   | 'planifie'
@@ -50,6 +63,7 @@ export type SuggestionStatus = 'proposee' | 'enregistree' | 'ignoree' | 'ajoutee
 export interface Suggestion {
   id: string;
   trip_id: string;
+  excursion_id: string | null;
   planning_item_id: string | null;
   place_id: string | null;
   dedupe_key: string;

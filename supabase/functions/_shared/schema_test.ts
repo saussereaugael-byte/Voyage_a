@@ -19,6 +19,7 @@ Deno.test("le schéma Supabase peut être rejoué sur une base existante", async
   const tables = [
     "profiles",
     "trips",
+    "excursions",
     "travelers",
     "themes",
     "activities",
@@ -34,7 +35,7 @@ Deno.test("le schéma Supabase peut être rejoué sur une base existante", async
   const policies = [
     ...schema.matchAll(/create policy "([^"]+)" on public\.([a-z_]+)/g),
   ];
-  assert(policies.length >= 9);
+  assert(policies.length >= 10);
   for (const match of policies) {
     assert(
       schema.includes(
@@ -56,6 +57,16 @@ Deno.test("le schéma Supabase peut être rejoué sur une base existante", async
   assert(
     schema.includes(
       "alter table public.trips add column if not exists excursion_neighborhood",
+    ),
+  );
+  assert(
+    schema.includes(
+      "alter table public.suggestions add column if not exists excursion_id",
+    ),
+  );
+  assert(
+    schema.includes(
+      "alter table public.planning_items add column if not exists excursion_id",
     ),
   );
   assert(

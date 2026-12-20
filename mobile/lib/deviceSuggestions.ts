@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { searchPlacesForTheme } from './places';
-import type { Suggestion, SuggestionTheme, Trip } from './types';
+import type { Excursion, Suggestion, SuggestionTheme, Trip } from './types';
 
 const DURATIONS: Record<SuggestionTheme, number> = {
   musee: 120,
@@ -30,11 +30,14 @@ export async function searchAndSaveDeviceSuggestions(
   trip: Trip,
   theme: SuggestionTheme,
   limit = 6,
+  excursion: Excursion | null = null,
 ): Promise<{ suggestions: Suggestion[]; message: string }> {
-  const locality = [
-    trip.excursion_neighborhood ?? trip.neighborhood,
-    trip.excursion_destination ?? trip.destination,
-  ].filter(Boolean).join(', ');
+  const locality = excursion
+    ? [excursion.neighborhood, excursion.destination].filter(Boolean).join(', ')
+    : [
+      trip.excursion_neighborhood ?? trip.neighborhood,
+      trip.excursion_destination ?? trip.destination,
+    ].filter(Boolean).join(', ');
   const places = await searchPlacesForTheme(locality, theme, limit);
   if (places.length === 0) {
     return { suggestions: [], message: `Aucun lieu trouvé depuis votre appareil près de ${locality}.` };
@@ -42,6 +45,7 @@ export async function searchAndSaveDeviceSuggestions(
   const { data, error } = await supabase.from('suggestions').upsert(
     places.map((place) => ({
       trip_id: trip.id,
+      excursion_id: excursion?.id ?? null,
       place_id: place.id,
       dedupe_key: place.id,
       theme,
@@ -78,9 +82,10 @@ export async function respondWithDeviceSuggestions(
   supabase: SupabaseClient,
   trip: Trip,
   message: string,
+  excursion: Excursion | null = null,
 ): Promise<{ suggestions: Suggestion[]; reply: string }> {
   const theme = deviceThemeFromMessage(message);
-  const result = await searchAndSaveDeviceSuggestions(supabase, trip, theme);
+  const result = await searchAndSaveDeviceSuggestions(supabase, trip, theme, 6, excursion);
   const { data: existing, error: existingError } = await supabase.from('chat_messages')
     .select('id').eq('trip_id', trip.id).eq('role', 'user').eq('content', message).limit(1);
   if (existingError) throw new Error(existingError.message);
