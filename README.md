@@ -52,6 +52,17 @@ Activer **Places API (New)** pour la clé Google serveur. `GOOGLE_PLACES_API_KEY
 
 Les fonctions utilisent la clé anon et le JWT de l’utilisateur ; les politiques RLS et la vérification explicite du propriétaire du voyage s’appliquent aux lectures et écritures.
 
+## Zone d’excursion
+
+Les champs `destination` et `neighborhood` décrivent le séjour. Les champs optionnels `excursion_destination` et `excursion_neighborhood` définissent une autre zone pour les suggestions et les recherches du chat, sans modifier le lieu de résidence. Ils sont modifiables dans le formulaire de voyage et dans le portail de suggestions ; lorsqu’ils sont vides, la zone du séjour est utilisée.
+
+Pour une base existante, appliquer :
+
+```sql
+alter table public.trips add column if not exists excursion_destination text;
+alter table public.trips add column if not exists excursion_neighborhood text;
+```
+
 ## Vérifications
 
 ```bash

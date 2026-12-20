@@ -8,6 +8,7 @@ import {
   searchPlacesWithDiagnostics,
   type SuggestionInput,
   type SuggestionTheme,
+  tripLocality,
   type TripPlaceContext,
 } from "../_shared/places.ts";
 
@@ -131,7 +132,9 @@ serve(async (req) => {
       : "visite";
     const { data: trip, error: tripError } = await supabase
       .from("trips")
-      .select("id, destination, neighborhood")
+      .select(
+        "id, destination, neighborhood, excursion_destination, excursion_neighborhood",
+      )
       .eq("id", tripId)
       .eq("user_id", userData.user.id)
       .single();
@@ -166,7 +169,9 @@ serve(async (req) => {
       ],
       diagnostics: result.diagnostics,
       message: suggestions.length
-        ? `${suggestions.length} suggestion(s) documentée(s) pour ${trip.destination}.`
+        ? `${suggestions.length} suggestion(s) documentée(s) pour ${
+          tripLocality(trip)
+        }.`
         : "Aucun lieu nommé trouvé. Élargis la recherche ou réessaie plus tard.",
     });
   } catch (error) {

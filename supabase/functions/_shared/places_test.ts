@@ -6,6 +6,7 @@ import {
   placeToSuggestion,
   searchPlacesWithDiagnostics,
   themeFromMessage,
+  tripLocality,
   type TripPlaceContext,
 } from "./places.ts";
 
@@ -44,6 +45,28 @@ Deno.test("themeFromMessage reconnaît les demandes de lieux en français", () =
   assertEquals(themeFromMessage("Quels musées proposes-tu ?"), "musee");
   assertEquals(themeFromMessage("Une balade dans un jardin"), "parc");
   assertEquals(themeFromMessage("Alléger le planning de mardi"), null);
+});
+
+Deno.test("tripLocality utilise la zone d’excursion sans modifier le séjour", () => {
+  assertEquals(tripLocality(trip), "Le Marais, Paris");
+  assertEquals(
+    tripLocality({
+      ...trip,
+      destination: "Venise, Italie",
+      neighborhood: "Cannaregio",
+      excursion_destination: "Venise, Italie",
+      excursion_neighborhood: "Burano",
+    }),
+    "Burano, Venise, Italie",
+  );
+  assertEquals(
+    tripLocality({
+      ...trip,
+      excursion_destination: " ",
+      excursion_neighborhood: "",
+    }),
+    "Le Marais, Paris",
+  );
 });
 
 Deno.test("searchPlaces utilise uniquement Google Texte avec un payload minimal", async () => {

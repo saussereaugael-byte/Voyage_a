@@ -55,7 +55,10 @@ export default function ActivityScreen() {
       .maybeSingle();
     if (nxt) setNext(nxt as PlanningItem);
     if (t) {
-      const locality = [t.neighborhood, t.destination].filter(Boolean).join(', ');
+      const locality = [
+        t.excursion_neighborhood ?? t.neighborhood,
+        t.excursion_destination ?? t.destination,
+      ].filter(Boolean).join(', ');
       const [r, m] = await Promise.all([nearbyRestaurants(locality), nearbyMuseums(locality)]);
       setRestaurants(r);
       setMuseums(m);

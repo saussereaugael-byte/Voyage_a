@@ -50,6 +50,16 @@ Deno.test("le schéma Supabase peut être rejoué sur une base existante", async
   );
   assert(
     schema.includes(
+      "alter table public.trips add column if not exists excursion_destination",
+    ),
+  );
+  assert(
+    schema.includes(
+      "alter table public.trips add column if not exists excursion_neighborhood",
+    ),
+  );
+  assert(
+    schema.includes(
       "create or replace function public.apply_planning_operations",
     ),
   );

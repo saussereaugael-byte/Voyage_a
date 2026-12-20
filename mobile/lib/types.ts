@@ -18,6 +18,8 @@ export interface Trip {
   return_arrival_datetime: string | null;
   schedule_estimated: boolean;
   neighborhood: string | null;
+  excursion_destination: string | null;
+  excursion_neighborhood: string | null;
   status: TripStatus;
   archived_at: string | null;
   created_at: string;

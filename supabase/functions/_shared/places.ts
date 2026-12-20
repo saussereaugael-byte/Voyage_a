@@ -17,6 +17,8 @@ export interface TripPlaceContext {
   id: string;
   destination: string;
   neighborhood: string | null;
+  excursion_destination?: string | null;
+  excursion_neighborhood?: string | null;
 }
 
 export interface SuggestionInput {
@@ -226,32 +228,66 @@ function safeUrl(value: string | null): string | null {
   }
 }
 
-function locality(trip: TripPlaceContext): string {
-  return [trip.neighborhood, trip.destination].filter(Boolean).join(", ");
+function cleanPlace(value: string | null | undefined): string | null {
+  return value?.trim() || null;
+}
+
+export function excursionDestination(trip: TripPlaceContext): string {
+  return cleanPlace(trip.excursion_destination) ?? trip.destination;
+}
+
+export function excursionNeighborhood(
+  trip: TripPlaceContext,
+): string | null {
+  return cleanPlace(trip.excursion_neighborhood) ??
+    cleanPlace(trip.neighborhood);
+}
+
+export function tripLocality(trip: TripPlaceContext): string {
+  return [excursionNeighborhood(trip), excursionDestination(trip)]
+    .filter(Boolean)
+    .join(", ");
+}
+
+export function tripAreaName(trip: TripPlaceContext): string {
+  return excursionNeighborhood(trip) ?? excursionDestination(trip);
 }
 
 async function geocodeOpenMeteo(place: string): Promise<GeoPoint | null> {
-  try {
-    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${
-      encodeURIComponent(place)
-    }&count=1&language=fr`;
-    const json = await fetchJson<OpenMeteoResponse>(url);
-    if (json.results?.[0]) {
-      return {
-        latitude: json.results[0].latitude,
-        longitude: json.results[0].longitude,
-      };
+  const parts = place.split(",").map((part) => part.trim()).filter(Boolean);
+  const candidates = [
+    ...new Set([
+      place,
+      ...(parts.length > 2 ? parts.slice(0, -2) : parts.slice(0, -1)),
+      parts.length > 1 ? parts.slice(-2).join(", ") : null,
+      ...parts,
+    ]),
+  ].filter((candidate): candidate is string => Boolean(candidate));
+  for (const candidate of candidates) {
+    try {
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${
+        encodeURIComponent(candidate)
+      }&count=1&language=fr`;
+      const json = await fetchJson<OpenMeteoResponse>(url);
+      if (json.results?.[0]) {
+        return {
+          latitude: json.results[0].latitude,
+          longitude: json.results[0].longitude,
+        };
+      }
+    } catch {
+      return null;
     }
-  } catch {
-    return null;
   }
   return null;
 }
 
 async function locateTrip(trip: TripPlaceContext): Promise<GeoPoint | null> {
-  const exact = await geocodeOpenMeteo(locality(trip));
+  const exact = await geocodeOpenMeteo(tripLocality(trip));
   if (exact) return exact;
-  return trip.neighborhood ? await geocodeOpenMeteo(trip.destination) : null;
+  return excursionNeighborhood(trip)
+    ? await geocodeOpenMeteo(excursionDestination(trip))
+    : null;
 }
 
 function googlePriceLevel(value: string | undefined): string | null {
@@ -312,7 +348,7 @@ async function searchGoogle(
           ].join(","),
         },
         body: JSON.stringify({
-          textQuery: `${GOOGLE_QUERIES[theme]} à ${locality(trip)}`,
+          textQuery: `${GOOGLE_QUERIES[theme]} à ${tripLocality(trip)}`,
         }),
       },
     );
@@ -447,7 +483,9 @@ async function searchGoogleNearby(
         count: places.length,
         message: places.length
           ? null
-          : `Aucun résultat Google Places à proximité de ${locality(trip)}.`,
+          : `Aucun résultat Google Places à proximité de ${
+            tripLocality(trip)
+          }.`,
       },
     };
   } catch (error) {
@@ -501,7 +539,7 @@ export function placeToSuggestion(
   trip: TripPlaceContext,
   theme: SuggestionTheme,
 ): SuggestionInput {
-  const placeLocality = trip.neighborhood ?? trip.destination;
+  const placeLocality = tripAreaName(trip);
   return {
     trip_id: trip.id,
     place_id: place.id,
