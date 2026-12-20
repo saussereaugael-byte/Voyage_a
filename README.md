@@ -93,7 +93,7 @@ npx expo export --platform android --output-dir dist
 
 cd ..
 npx deno fmt --check supabase/functions supabase/dashboard
-npx deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/routes/index.ts supabase/functions/_shared/schema_test.ts supabase/functions/_shared/chatIntents_test.ts supabase/functions/_shared/googleRoutes_test.ts
+npx deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/routes/index.ts supabase/functions/_shared/schema_test.ts supabase/functions/_shared/chatIntents_test.ts supabase/functions/_shared/googleRoutes_test.ts supabase/dashboard/routes.ts
 npx deno test --allow-env --allow-read supabase/functions/_shared/
 npx deno lint supabase/functions supabase/dashboard
 ```
