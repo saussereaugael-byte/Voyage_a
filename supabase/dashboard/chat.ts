@@ -3,26 +3,26 @@ import {
   createClient,
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2.120.1";
-import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/cdacde090725e716029796df5afe065e5c66af42/supabase/functions/_shared/ai.ts";
+import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/ai.ts";
 import {
   directSearchTheme,
   isRefusalReply,
   isTravelRequest,
   normalized,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/cdacde090725e716029796df5afe065e5c66af42/supabase/functions/_shared/chatIntents.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/chatIntents.ts";
 import {
   normalizeOperations,
   type PlanningRow,
   tripDayCount,
   type TripPlanningContext,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/cdacde090725e716029796df5afe065e5c66af42/supabase/functions/_shared/planning.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/planning.ts";
 import {
   isSuggestionTheme,
   saveSuggestions,
   searchAndSaveSuggestionsWithDiagnostics,
   type SuggestionInput,
   type SuggestionTheme,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/cdacde090725e716029796df5afe065e5c66af42/supabase/functions/_shared/places.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/places.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -245,14 +245,9 @@ serve(async (req) => {
           diagnostic.status === "error" ||
           (suggestions.length === 0 && diagnostic.status !== "ok")
         )
-        .map((diagnostic) => {
-          const provider = diagnostic.provider === "google"
-            ? "Google Places"
-            : diagnostic.provider === "nominatim"
-            ? "Nominatim"
-            : "Photon";
-          return `${provider} : ${diagnostic.message ?? diagnostic.status}`;
-        })
+        .map((diagnostic) =>
+          `Google Places : ${diagnostic.message ?? diagnostic.status}`
+        )
         .join(" · ");
       const reply = diagnosticText
         ? `${baseReply}\n\nDiagnostic : ${diagnosticText}`
