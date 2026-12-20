@@ -1,6 +1,6 @@
 # Voyage_a
 
-Application mobile Expo / React Native de planification de voyage, avec Supabase, Mistral AI, Google Places et OpenStreetMap.
+Application mobile Expo / React Native de planification de voyage, avec Supabase, Mistral AI, Google Places, Google Routes et OpenStreetMap.
 
 ## Assistant et suggestions
 
@@ -44,13 +44,38 @@ Configurer les secrets des Edge Functions, sans les mettre dans l’application 
 ```bash
 supabase secrets set MISTRAL_API_KEY=<cle_mistral>
 supabase secrets set GOOGLE_PLACES_API_KEY=<cle_google_serveur>
+supabase secrets set GOOGLE_ROUTES_API_KEY=<cle_google_routes_serveur>
 supabase functions deploy chat
 supabase functions deploy suggestions
+supabase functions deploy routes
 ```
 
 Activer **Places API (New)** pour la clé Google serveur. `GOOGLE_PLACES_API_KEY` est lu uniquement par les Edge Functions et n’est jamais renvoyée aux clients. **Supabase utilise uniquement Google Places** : une recherche texte au payload minimal, puis **Places Nearby** si elle ne retourne rien ou reçoit un HTTP 400. Si l’Edge Function échoue ou ne retourne aucun lieu, le portail et le chat mobile effectuent la recherche **depuis le téléphone** avec **OpenStreetMap/Photon**, puis Nominatim en dernier recours, et enregistrent les suggestions avec les politiques RLS. Pour une erreur Google `400` ou `403`, vérifier l’API activée, la validité de la clé, la facturation et ses restrictions d’API ; une clé serveur ne doit pas être bloquée par des règles de référant prévues pour un site web. Si Mistral est absent ou refuse une demande liée au voyage, le chat bascule sur une recherche locale de lieux ; les réponses conversationnelles générales restent désactivées.
 
-Les fonctions utilisent la clé anon et le JWT de l’utilisateur ; les politiques RLS et la vérification explicite du propriétaire du voyage s’appliquent aux lectures et écritures.
+Les fonctions utilisent la clé anon et le JWT de l’utilisateur. Pour `chat` et `suggestions`, les politiques RLS et la vérification explicite du propriétaire du voyage s’appliquent aux lectures et écritures ; `routes` exige également un JWT valide.
+
+## Devises, transports et Google Routes
+
+L’affichage utilise le profil de la destination pour choisir la devise et son code ISO, par exemple `18 € (EUR)` ou `SOM (KGS)`. Les pays utilisant l’euro sont couverts par les alias de destination ; le Kirghizistan utilise le code ISO `KGS` avec l’affichage `SOM`. Aucune colonne de devise n’est ajoutée à `planning_items` et les données existantes ne sont pas converties automatiquement.
+
+Les nouvelles activités générées distinguent `walking`, `public` et `boat`. À Venise, les transports publics et les activités bateau utilisent **Vaporetto (bateau-bus)**. Les prix et durées des transports payants restent nuls tant qu’une source fiable ne les a pas fournis. Les anciennes valeurs sont affichées comme **« tarif à vérifier »** et **« durée à vérifier »**, sans réutiliser les anciens montants en yen comme des tarifs confirmés.
+
+La génération depuis l’écran **Thèmes** est additive : elle insère seulement les activités absentes, identifiées par le jour, l’horaire et le titre. Elle ne supprime plus les activités manuelles ni celles ajoutées depuis une suggestion.
+
+Pour les trajets aéroport, le bouton **« Calculer les trajets aéroport avec Google Routes »** appelle l’Edge Function `routes` avec le JWT de l’utilisateur. La fonction utilise `computeRoutes` en mode `TRANSIT` et retourne une durée, une distance et les lignes de transport disponibles. Si Google fournit `travelAdvisory.transitFare`, le montant et sa devise sont retournés avec `fareStatus: google_estimated` et affichés comme une estimation à confirmer. Sinon, `fare` reste `null` et `fareStatus` vaut `operator_required` : le tarif doit alors venir de l’opérateur ou de ses données GTFS.
+
+Activer **Routes API** dans Google Cloud et configurer le secret côté Supabase :
+
+```bash
+supabase secrets set GOOGLE_ROUTES_API_KEY=<cle_google_routes_serveur>
+supabase functions deploy routes
+```
+
+La même clé Google Cloud que Places peut être utilisée si Routes API est activé et si ses restrictions le permettent. Une clé serveur distincte, restreinte à Routes API, est recommandée. Ne pas ajouter cette clé dans `mobile/.env` ni dans une variable `EXPO_PUBLIC_*`.
+
+Pour un déploiement depuis le dashboard Supabase, créer une Edge Function nommée `routes`, coller le contenu de `supabase/dashboard/routes.ts`, ajouter le secret `GOOGLE_ROUTES_API_KEY`, puis déployer. Le fichier dashboard épingle l’import partagé à un commit GitHub précis.
+
+Le tarif de **18 € (EUR)** pour **Aéroport de Venise-Marco-Polo (VCE) → Cannaregio** est une indication fournie par l’utilisateur, pas un tarif officiel vérifié. Il est affiché avec la mention **« tarif indicatif à confirmer »**, uniquement lorsque le code aéroport est `VCE` et le quartier `Cannaregio`. Il n’est pas appliqué aux autres trajets ni au trajet retour.
 
 ## Excursions multiples
 
@@ -63,16 +88,17 @@ Les anciennes colonnes `trips.excursion_destination` et `trips.excursion_neighbo
 ```bash
 cd mobile
 npm run typecheck
+npm test
 npx expo export --platform android --output-dir dist
 
 cd ..
-npx deno fmt --check supabase/functions
-npx deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/_shared/schema_test.ts supabase/functions/_shared/chatIntents_test.ts
+npx deno fmt --check supabase/functions supabase/dashboard
+npx deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/routes/index.ts supabase/functions/_shared/schema_test.ts supabase/functions/_shared/chatIntents_test.ts supabase/functions/_shared/googleRoutes_test.ts
 npx deno test --allow-env --allow-read supabase/functions/_shared/
-npx deno lint supabase/functions
+npx deno lint supabase/functions supabase/dashboard
 ```
 
-Les tests unitaires simulent Google Places, Nominatim et Photon : aucun appel externe ni secret réel n’est nécessaire.
+Les tests unitaires simulent Google Places, Nominatim, Photon et les réponses Google Routes : aucun appel externe ni secret réel n’est nécessaire.
 
 ## Intégration continue
 
@@ -81,6 +107,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute ces 
 ## Sources et vérification des informations
 
 - Google Places Texte et Nearby, côté Supabase : identité du lieu, adresse, coordonnées et lien Google Maps.
+- Google Routes `computeRoutes`, côté Supabase : itinéraire de transport en commun, durée, distance et estimation du tarif lorsqu’elle est disponible ; toute estimation reste à confirmer auprès de l’opérateur.
 - OpenStreetMap via Photon puis Nominatim, uniquement dans le secours depuis le téléphone : complément de lieux, adresse, cuisine, horaires et accessibilité renseignés par la communauté.
 - Mistral AI : idées et rédaction contextualisée, clairement distinguées des fiches sourcées.
 

@@ -5,6 +5,11 @@ import { Pressable } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 import type { Trip } from '../../../lib/types';
 import { THEMES, type Theme } from '../../../lib/planner';
+import {
+  formatTransportDuration,
+  formatTransportFare,
+  localizeTransportMode,
+} from '../../../lib/destination';
 
 interface PlanningItem {
   id: string;
@@ -15,6 +20,7 @@ interface PlanningItem {
   title: string;
   transport_mode: string | null;
   transport_price: number | null;
+  transport_duration_min: number | null;
   notes: string | null;
 }
 
@@ -101,7 +107,9 @@ export default function PlanningScreen() {
                   {i.theme ? `${THEMES.find((t) => t.key === i.theme)?.emoji ?? ''} ` : ''}{i.title}
                 </Text>
                 <Text style={{ fontSize: 12, color: '#555' }}>
-                  {i.transport_mode ?? ''} {i.transport_price ? `· ${i.transport_price} ¥` : ''}
+                  {localizeTransportMode(i.transport_mode, trip?.destination, i.title)}
+                  {' · '}{formatTransportDuration(i.transport_duration_min)}
+                  {' · '}{formatTransportFare(i.transport_price, trip?.destination)}
                 </Text>
                 {i.notes ? <Text style={{ fontSize: 12, color: '#8a6d1a' }}>{i.notes}</Text> : null}
               </Pressable>

@@ -1,5 +1,6 @@
 import type { Trip, Traveler } from './types';
 import type { DayForecast } from './weather';
+import { getTransportDetails, type TransportKind } from './destination';
 
 export type Theme =
   | 'musee'
@@ -26,42 +27,41 @@ interface ActivityTemplate {
   title: string;
   durationMin: number;
   indoor: boolean;
-  transportMode: string;
-  transportPrice: number;
+  transportKind: TransportKind;
 }
 
 const TEMPLATES: Record<Theme, ActivityTemplate[]> = {
   musee: [
-    { title: 'Visite de musée', durationMin: 150, indoor: true, transportMode: 'Métro', transportPrice: 210 },
-    { title: 'Exposition temporaire', durationMin: 90, indoor: true, transportMode: 'Bus', transportPrice: 300 },
+    { title: 'Visite de musée', durationMin: 150, indoor: true, transportKind: 'public' },
+    { title: 'Exposition temporaire', durationMin: 90, indoor: true, transportKind: 'public' },
   ],
   gastronomie: [
-    { title: 'Dîner gastronomique', durationMin: 120, indoor: true, transportMode: 'Métro', transportPrice: 210 },
-    { title: 'Tour gastronomique de quartier', durationMin: 180, indoor: false, transportMode: 'À pied', transportPrice: 0 },
+    { title: 'Dîner gastronomique', durationMin: 120, indoor: true, transportKind: 'public' },
+    { title: 'Tour gastronomique de quartier', durationMin: 180, indoor: false, transportKind: 'walking' },
   ],
   visite: [
-    { title: 'Visite guidée du centre historique', durationMin: 150, indoor: false, transportMode: 'À pied', transportPrice: 0 },
-    { title: 'Monument emblématique', durationMin: 90, indoor: false, transportMode: 'Bus', transportPrice: 300 },
+    { title: 'Visite guidée du centre historique', durationMin: 150, indoor: false, transportKind: 'walking' },
+    { title: 'Monument emblématique', durationMin: 90, indoor: false, transportKind: 'public' },
   ],
   bateau: [
-    { title: 'Croisière', durationMin: 120, indoor: false, transportMode: 'Bus', transportPrice: 300 },
-    { title: 'Traversée en vaporetto', durationMin: 45, indoor: false, transportMode: 'À pied', transportPrice: 0 },
+    { title: 'Croisière', durationMin: 120, indoor: false, transportKind: 'boat' },
+    { title: 'Traversée en vaporetto', durationMin: 45, indoor: false, transportKind: 'boat' },
   ],
   parc: [
-    { title: 'Parc et jardins', durationMin: 120, indoor: false, transportMode: 'Métro', transportPrice: 210 },
-    { title: 'Pique-nique au parc', durationMin: 90, indoor: false, transportMode: 'À pied', transportPrice: 0 },
+    { title: 'Parc et jardins', durationMin: 120, indoor: false, transportKind: 'public' },
+    { title: 'Pique-nique au parc', durationMin: 90, indoor: false, transportKind: 'walking' },
   ],
   shopping: [
-    { title: 'Quartier commerçant', durationMin: 120, indoor: true, transportMode: 'Métro', transportPrice: 210 },
-    { title: 'Marché local', durationMin: 90, indoor: false, transportMode: 'Bus', transportPrice: 300 },
+    { title: 'Quartier commerçant', durationMin: 120, indoor: true, transportKind: 'public' },
+    { title: 'Marché local', durationMin: 90, indoor: false, transportKind: 'public' },
   ],
   famille: [
-    { title: 'Activité familiale (parc à thème / aquarium)', durationMin: 180, indoor: true, transportMode: 'Métro', transportPrice: 210 },
-    { title: 'Aire de jeux du quartier', durationMin: 60, indoor: false, transportMode: 'À pied', transportPrice: 0 },
+    { title: 'Activité familiale (parc à thème / aquarium)', durationMin: 180, indoor: true, transportKind: 'public' },
+    { title: 'Aire de jeux du quartier', durationMin: 60, indoor: false, transportKind: 'walking' },
   ],
   sport: [
-    { title: 'Location de vélos / balade', durationMin: 120, indoor: false, transportMode: 'À pied', transportPrice: 0 },
-    { title: 'Activité sportive encadrée', durationMin: 90, indoor: true, transportMode: 'Bus', transportPrice: 300 },
+    { title: 'Location de vélos / balade', durationMin: 120, indoor: false, transportKind: 'walking' },
+    { title: 'Activité sportive encadrée', durationMin: 90, indoor: true, transportKind: 'public' },
   ],
 };
 
@@ -72,8 +72,8 @@ export interface PlanningDraft {
   duration_min: number;
   title: string;
   transport_mode: string;
-  transport_price: number;
-  transport_duration_min: number;
+  transport_price: number | null;
+  transport_duration_min: number | null;
   notes: string;
 }
 
@@ -124,15 +124,16 @@ export function generatePlanning(
       const theme = dayThemesList[slotIndex % dayThemesList.length];
       const pool = TEMPLATES[theme].filter((t) => (rainy ? t.indoor : true));
       const tpl = (pool.length ? pool : TEMPLATES[theme])[(dayIndex + slotIndex) % (pool.length ? pool.length : TEMPLATES[theme].length)];
+      const transport = getTransportDetails(tpl.transportKind, trip.destination);
       items.push({
         day_index: dayIndex,
         theme,
         start_time: slot,
         duration_min: tpl.durationMin,
         title: `${tpl.title} — ${trip.destination}`,
-        transport_mode: tpl.transportMode,
-        transport_price: tpl.transportPrice,
-        transport_duration_min: tpl.transportMode === 'À pied' ? 10 : 25,
+        transport_mode: transport.mode,
+        transport_price: transport.price,
+        transport_duration_min: transport.durationMin,
         notes: rainy ? 'Jour de pluie : activité couverte (RN-05)' : '',
       });
     });

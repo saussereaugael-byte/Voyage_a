@@ -11,8 +11,22 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import type { Trip, Traveler } from '../../lib/types';
 import { fetchForecast, weatherEmoji, type DayForecast } from '../../lib/weather';
+import {
+  formatCurrencyLabel,
+  formatIndicativeTransportFare,
+  formatRouteDuration,
+  formatRouteFare,
+  formatTransportFare,
+  getAirportTransfer,
+  getDestinationProfile,
+} from '../../lib/destination';
+import {
+  fetchTransitRoute,
+  getAirportRouteInput,
+  routeDepartureTime,
+  type TransitRouteResult,
+} from '../../lib/routes';
 
-const TRAJET_AEROPORT_MIN = 45; // estimation par défaut, affinée plus tard avec les données transport
 const MARGE_ENREGISTREMENT_H = 3; // vol international (RN-03)
 
 function fmt(dt: string | null) {
@@ -30,15 +44,33 @@ function minusMinutes(iso: string, min: number) {
   return new Date(new Date(iso).getTime() - min * 60000);
 }
 
+function addMinutes(iso: string, min: number) {
+  return new Date(new Date(iso).getTime() + min * 60000);
+}
+
+function routeDuration(result: TransitRouteResult | null): number | null {
+  return result?.status === 'ok' ? result.route.durationMinutes : null;
+}
+
+function formatDistance(distanceMeters: number | null): string | null {
+  if (distanceMeters === null) return null;
+  return `${(distanceMeters / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
 export default function TripDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [travelers, setTravelers] = useState<Traveler[]>([]);
   const [forecast, setForecast] = useState<DayForecast[] | null>(null);
+  const [arrivalRoute, setArrivalRoute] = useState<TransitRouteResult | null>(null);
+  const [departureRoute, setDepartureRoute] = useState<TransitRouteResult | null>(null);
+  const [routesLoading, setRoutesLoading] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setArrivalRoute(null);
+    setDepartureRoute(null);
     const { data } = await supabase.from('trips').select('*').eq('id', id).single();
     if (data) setTrip(data as Trip);
     const { data: t } = await supabase.from('travelers').select('*').eq('trip_id', id);
@@ -78,6 +110,29 @@ export default function TripDetailScreen() {
     ]);
   };
 
+  const calculateAirportRoutes = async () => {
+    if (!trip) return;
+    const input = getAirportRouteInput(trip);
+    setRoutesLoading(true);
+    setArrivalRoute(null);
+    setDepartureRoute(null);
+    const [arrival, departure] = await Promise.all([
+      fetchTransitRoute(
+        input.origin,
+        input.destination,
+        routeDepartureTime(trip.arrival_datetime),
+      ),
+      fetchTransitRoute(
+        input.destination,
+        input.origin,
+        routeDepartureTime(trip.return_departure_datetime),
+      ),
+    ]);
+    setArrivalRoute(arrival);
+    setDepartureRoute(departure);
+    setRoutesLoading(false);
+  };
+
   if (loading || !trip) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -88,13 +143,31 @@ export default function TripDetailScreen() {
 
   const kids = travelers.filter((t) => t.kind === 'child');
   const hasStroller = kids.some((k) => k.walks === false);
-  const trajetMin = TRAJET_AEROPORT_MIN + (hasStroller ? 15 : 0); // RN-04
+  const destinationProfile = getDestinationProfile(trip.destination);
+  const airportTransfer = getAirportTransfer(
+    trip.destination,
+    trip.neighborhood,
+    trip.airport_code,
+  );
+  const arrivalDuration = routeDuration(arrivalRoute);
+  const departureDuration = routeDuration(departureRoute);
+  const arrivalFare = arrivalRoute?.status === 'ok' ? arrivalRoute.route.fare : null;
+  const departureFare = departureRoute?.status === 'ok' ? departureRoute.route.fare : null;
+  const arrivalTrajetMin = arrivalDuration === null
+    ? null
+    : arrivalDuration + (hasStroller ? 15 : 0);
+  const departureTrajetMin = departureDuration === null
+    ? null
+    : departureDuration + (hasStroller ? 15 : 0);
 
-  const departLogement = trip.departure_datetime
-    ? minusMinutes(trip.departure_datetime, MARGE_ENREGISTREMENT_H * 60 + trajetMin)
+  const departLogement = trip.return_departure_datetime && departureTrajetMin !== null
+    ? minusMinutes(
+      trip.return_departure_datetime,
+      MARGE_ENREGISTREMENT_H * 60 + departureTrajetMin,
+    )
     : null;
-  const departAeroportisse = trip.arrival_datetime
-    ? minusMinutes(trip.arrival_datetime, -45)
+  const departAeroportisse = trip.arrival_datetime && arrivalTrajetMin !== null
+    ? addMinutes(trip.arrival_datetime, arrivalTrajetMin)
     : null;
 
   return (
@@ -110,6 +183,7 @@ export default function TripDetailScreen() {
           <Text style={{ color: '#8a6d1a', fontSize: 12 }}>Horaires saisis manuellement (estimés)</Text>
         ) : null}
         <Text style={{ color: '#555' }}>🏨 Quartier : {trip.neighborhood ?? '—'}</Text>
+        <Text style={{ color: '#555' }}>💱 Devise : {formatCurrencyLabel(trip.destination)}</Text>
         <Text style={{ color: '#555' }}>
           👥 {travelers.filter((t) => t.kind === 'adult').length} adulte(s)
           {kids.length ? ` · ${kids.length} enfant(s) (${kids.map((k) => `${k.age} ans${k.walks === false ? ', poussette' : ''}`).join(', ')})` : ''}
@@ -137,20 +211,86 @@ export default function TripDetailScreen() {
         </View>
       ) : null}
 
+      <Pressable
+        accessibilityRole="button"
+        disabled={routesLoading}
+        onPress={calculateAirportRoutes}
+        style={{ backgroundColor: '#2f5fd0', borderRadius: 10, padding: 14, opacity: routesLoading ? 0.7 : 1 }}
+      >
+        {routesLoading ? <ActivityIndicator color="#fff" /> : (
+          <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>
+            🧭 Calculer les trajets aéroport avec Google Routes
+          </Text>
+        )}
+      </Pressable>
+      <Text style={{ color: '#777', fontSize: 12, marginTop: -10 }}>
+        Google Routes fournit l’itinéraire et la durée, et parfois une estimation du tarif. Vérifiez toujours le tarif auprès de l’opérateur.
+      </Text>
+
       <View style={card}>
         <Text style={cardTitle}>🛬 Arrivée</Text>
         <Text>Atterrissage : {fmt(trip.arrival_datetime)}</Text>
-        <Text>Départ de l'aéroport conseillé : {departAeroportisse ? fmt(departAeroportisse.toISOString()) : '—'}</Text>
-        <Text>Mode : transport local vers {trip.neighborhood ?? trip.destination} (métro/bus/taxi selon la ville)</Text>
-        <Text>Durée estimée : ~{trajetMin} min</Text>
+        <Text>
+          Départ de l'aéroport conseillé : {departAeroportisse ? fmt(departAeroportisse.toISOString()) : 'à déterminer après calcul du trajet'}
+        </Text>
+        <Text>
+          Mode : {airportTransfer?.mode ?? destinationProfile.publicTransportMode} vers {trip.neighborhood ?? trip.destination}
+        </Text>
+        <Text>Durée : {formatRouteDuration(arrivalDuration)}</Text>
+        {arrivalRoute?.status === 'ok' && arrivalRoute.route.distanceMeters !== null ? (
+          <Text>Distance : {formatDistance(arrivalRoute.route.distanceMeters)}</Text>
+        ) : null}
+        {arrivalRoute?.status === 'ok' && arrivalRoute.route.summary ? (
+          <Text style={{ color: '#555', fontSize: 12 }}>Itinéraire : {arrivalRoute.route.summary}</Text>
+        ) : null}
+        {arrivalFare ? (
+          <Text style={{ color: '#555', fontSize: 12 }}>
+            Tarif Google Routes : {formatRouteFare(arrivalFare, trip.destination)}
+          </Text>
+        ) : null}
+        {airportTransfer ? (
+          <Text style={{ color: '#8a6d1a', fontSize: 12 }}>
+            Tarif indicatif utilisateur : {formatIndicativeTransportFare(airportTransfer.price, trip.destination)} (non vérifié)
+          </Text>
+        ) : !arrivalFare ? (
+          <Text style={{ color: '#666', fontSize: 12 }}>
+            Tarif : {formatTransportFare(null, trip.destination)}
+          </Text>
+        ) : null}
+        {arrivalRoute?.status === 'unavailable' ? (
+          <Text style={{ color: '#8a6d1a', fontSize: 12 }}>{arrivalRoute.message}</Text>
+        ) : null}
         {hasStroller ? <Text style={{ color: '#8a6d1a' }}>👶 Poussette : prévoir +15 min et modes compatibles</Text> : null}
       </View>
 
       <View style={card}>
         <Text style={cardTitle}>🛫 Départ</Text>
-        <Text>Décollage : {fmt(trip.departure_datetime)}</Text>
-        <Text>Départ du logement conseillé : {departLogement ? fmt(departLogement.toISOString()) : '—'} (marge {MARGE_ENREGISTREMENT_H} h + trajet)</Text>
-        <Text>Durée estimée vers l'aéroport : ~{trajetMin} min</Text>
+        <Text>Décollage : {fmt(trip.return_departure_datetime)}</Text>
+        <Text>
+          Départ du logement conseillé : {departLogement ? `${fmt(departLogement.toISOString())} (marge ${MARGE_ENREGISTREMENT_H} h + trajet)` : 'à déterminer après calcul du trajet'}
+        </Text>
+        <Text>
+          Mode : {airportTransfer?.mode ?? destinationProfile.publicTransportMode} vers l'aéroport
+        </Text>
+        <Text>Durée : {formatRouteDuration(departureDuration)}</Text>
+        {departureRoute?.status === 'ok' && departureRoute.route.distanceMeters !== null ? (
+          <Text>Distance : {formatDistance(departureRoute.route.distanceMeters)}</Text>
+        ) : null}
+        {departureRoute?.status === 'ok' && departureRoute.route.summary ? (
+          <Text style={{ color: '#555', fontSize: 12 }}>Itinéraire : {departureRoute.route.summary}</Text>
+        ) : null}
+        {departureFare ? (
+          <Text style={{ color: '#555', fontSize: 12 }}>
+            Tarif Google Routes : {formatRouteFare(departureFare, trip.destination)}
+          </Text>
+        ) : (
+          <Text style={{ color: '#666', fontSize: 12 }}>
+            Tarif : {formatTransportFare(null, trip.destination)}
+          </Text>
+        )}
+        {departureRoute?.status === 'unavailable' ? (
+          <Text style={{ color: '#8a6d1a', fontSize: 12 }}>{departureRoute.message}</Text>
+        ) : null}
         {hasStroller ? <Text style={{ color: '#8a6d1a' }}>👶 Siège auto / poussette : taxi ou VTC équipé conseillé</Text> : null}
       </View>
 

@@ -35,6 +35,8 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
+      - name: Unit tests
+        run: npm test
       - name: Build Android bundle
         run: npx expo export --platform android --output-dir dist
         env:
@@ -54,7 +56,7 @@ jobs:
       - name: Check formatting
         run: deno fmt --check supabase/functions supabase/dashboard
       - name: Typecheck functions and tests
-        run: deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/_shared/ai_test.ts supabase/functions/_shared/planning_test.ts supabase/functions/_shared/places_test.ts supabase/functions/_shared/schema_test.ts supabase/functions/_shared/chatIntents_test.ts supabase/dashboard/chat.ts supabase/dashboard/suggestions.ts
+        run: deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/routes/index.ts supabase/functions/_shared/ai_test.ts supabase/functions/_shared/planning_test.ts supabase/functions/_shared/places_test.ts supabase/functions/_shared/schema_test.ts supabase/functions/_shared/chatIntents_test.ts supabase/functions/_shared/googleRoutes_test.ts supabase/dashboard/chat.ts supabase/dashboard/suggestions.ts
       - name: Run unit tests
         run: deno test --allow-env --allow-read supabase/functions/_shared/
       - name: Lint functions
