@@ -21,10 +21,11 @@ import { supabase } from '../../../lib/supabase';
 import type { Suggestion, SuggestionTheme, Trip } from '../../../lib/types';
 
 interface ChatAction {
-  type: 'suggestion' | 'open_suggestions' | 'open_planning' | 'apply_planning';
+  type: 'suggestion' | 'open_suggestions' | 'open_planning' | 'apply_planning' | 'quick_reply';
   label: string;
   suggestion_id?: string;
   theme?: SuggestionTheme;
+  message?: string;
 }
 
 interface PlanningChange {
@@ -193,6 +194,19 @@ export default function ChatScreen() {
         );
       }
     }
+    if (action.type === 'quick_reply' && action.message) {
+      return (
+        <Pressable
+          accessibilityRole="button"
+          key={`${message.id}-${action.type}-${action.label}`}
+          disabled={busy}
+          onPress={() => send(action.message!)}
+          style={{ borderRadius: 9, borderWidth: 1, borderColor: '#b8c5d9', paddingHorizontal: 11, paddingVertical: 9, backgroundColor: '#fff', opacity: busy ? 0.6 : 1 }}
+        >
+          <Text style={{ color: '#2f5fd0', fontSize: 12, fontWeight: '600' }}>{action.label}</Text>
+        </Pressable>
+      );
+    }
     if (action.type === 'apply_planning') return null;
     const destination = action.type === 'open_planning'
       ? `/trip/${id}/planning`
@@ -290,8 +304,8 @@ export default function ChatScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: 7, paddingHorizontal: 12, paddingBottom: 9 }}
-        style={{ height: 48, flexShrink: 0, borderTopWidth: 1, borderColor: '#eee' }}
+        contentContainerStyle={{ alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 6 }}
+        style={{ height: 46, maxHeight: 46, flexGrow: 0, flexShrink: 0, borderTopWidth: 1, borderColor: '#eee' }}
       >
         {QUICK_REQUESTS.map((request) => (
           <Pressable
@@ -299,9 +313,9 @@ export default function ChatScreen() {
             key={request.label}
             disabled={busy}
             onPress={() => send(request.message)}
-            style={{ justifyContent: 'center', backgroundColor: '#f0f1f3', borderRadius: 16, paddingHorizontal: 11 }}
+            style={{ height: 34, maxHeight: 34, alignSelf: 'center', justifyContent: 'center', backgroundColor: '#f0f1f3', borderRadius: 16, paddingHorizontal: 11 }}
           >
-            <Text style={{ color: '#333', fontSize: 12 }}>{request.label}</Text>
+            <Text numberOfLines={1} style={{ color: '#333', fontSize: 12 }}>{request.label}</Text>
           </Pressable>
         ))}
       </ScrollView>

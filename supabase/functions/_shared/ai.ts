@@ -30,8 +30,8 @@ export async function callMistralJson(
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       return parsed as Record<string, unknown>;
     }
-    return { reply: content };
+    return {};
   } catch {
-    return { reply: content };
+    return {};
   }
 }

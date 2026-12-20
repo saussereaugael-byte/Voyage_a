@@ -87,6 +87,46 @@ export function isNearbyLocationSearch(message: string): boolean {
   return area.test(text) && proximity.test(text) && search.test(text);
 }
 
+export function parsePlaceQuery(message: string): string | null {
+  const trimmed = message.trim();
+  if (!/\?\s*$/.test(trimmed)) return null;
+  if (
+    directSearchTheme(trimmed) || parseDestinationRequest(trimmed) ||
+    isNearbyLocationSearch(trimmed)
+  ) {
+    return null;
+  }
+  const candidate = trimmed.replace(/\?+\s*$/, "").trim();
+  if (!candidate || candidate.length > 160 || /[\n\r]/.test(candidate)) {
+    return null;
+  }
+  const name = candidate.replace(/[.!?,;:]+$/, "").trim();
+  const text = normalized(name);
+  if (
+    !name ||
+    /^(?:bonjour|salut|merci|oui|non|ca|cela|ceci|comment|pourquoi|quand|ou|qui|que|quel|quels|quelles|est|sont|peux|peut|donne|affiche|montre|explique|renseigne|je|tu|il|elle|nous|vous|ils|elles)\b/
+      .test(text) ||
+    /\b(?:je|tu|nous|vous|il|elle|ils|elles|est|sont|veux|voudrais|souhaite|cherche|recherche|ajoute|ajouter|visite|visiter|manger|faire)\b/
+      .test(text)
+  ) {
+    return null;
+  }
+  return name;
+}
+
+export function isInternalReasoningReply(reply: string): boolean {
+  const trimmed = reply.trim();
+  const text = normalized(trimmed);
+  return /^(?:analyse|analysis|raisonnement|reasoning|reflexion|log|debug|etape par etape|step by step|je vais analyser)\b/
+    .test(text) ||
+    /^l['’]utilisateur demande\b/i.test(trimmed) ||
+    /```/.test(trimmed) ||
+    (/^\s*[\[{]/.test(trimmed) &&
+      /"(?:analysis|reasoning|reflexion|raisonnement|reply)"\s*:/i.test(
+        trimmed,
+      ));
+}
+
 export function isRefusalReply(reply: string): boolean {
   return /je ne peux|je ne suis pas en mesure|impossible de repondre|desole.*(pas|impossible)/
     .test(normalized(reply));
