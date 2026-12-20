@@ -4,6 +4,7 @@ import {
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -46,6 +47,8 @@ export default function SuggestionsScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<ProviderDiagnostic[]>([]);
+  const [excursionDestination, setExcursionDestination] = useState('');
+  const [excursionNeighborhood, setExcursionNeighborhood] = useState('');
 
   const load = useCallback(async () => {
     const { data: tripData, error: tripError } = await supabase
@@ -61,6 +64,8 @@ export default function SuggestionsScreen() {
     if (tripData) {
       setTrip(tripData as Trip);
       setDays(tripDays(tripData as Trip));
+      setExcursionDestination(tripData.excursion_destination ?? '');
+      setExcursionNeighborhood(tripData.excursion_neighborhood ?? '');
     }
     const { data, error: suggestionsError } = await supabase
       .from('suggestions')
@@ -79,6 +84,29 @@ export default function SuggestionsScreen() {
     load();
   }, [load]));
 
+  const saveExcursionLocation = async (announce = true) => {
+    const destination = excursionDestination.trim() || null;
+    const neighborhood = excursionNeighborhood.trim() || null;
+    const { error } = await supabase.from('trips').update({
+      excursion_destination: destination,
+      excursion_neighborhood: neighborhood,
+      updated_at: new Date().toISOString(),
+    }).eq('id', id);
+    if (error) {
+      setError(error.message);
+      return false;
+    }
+    setTrip((current) => current ? {
+      ...current,
+      excursion_destination: destination,
+      excursion_neighborhood: neighborhood,
+    } : current);
+    if (announce) {
+      setMessage('Zone d’excursion enregistrée. Elle sera utilisée pour les prochaines recherches.');
+    }
+    return true;
+  };
+
   const search = async () => {
     setSearching(true);
     setError(null);
@@ -86,6 +114,7 @@ export default function SuggestionsScreen() {
     setDiagnostics([]);
     const theme = themeFilter === 'tous' ? 'visite' : themeFilter;
     try {
+      if (!await saveExcursionLocation(false)) return;
       let serverData: { suggestions?: Suggestion[]; diagnostics?: ProviderDiagnostic[]; message?: string } | null = null;
       let serverFailed = false;
       try {
@@ -151,6 +180,36 @@ export default function SuggestionsScreen() {
       >
         <Text style={{ color: '#2f5fd0', fontWeight: '600', textAlign: 'center' }}>💬 Demander une idée à l’assistant</Text>
       </Pressable>
+
+      <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 13, gap: 10, borderWidth: 1, borderColor: '#e5e7eb' }}>
+        <Text style={{ fontWeight: '700' }}>🧭 Zone d’excursion</Text>
+        <Text style={{ color: '#68707a', fontSize: 12, lineHeight: 17 }}>
+          Choisis une autre ville ou un autre quartier pour les suggestions. Laisse les champs vides pour utiliser la zone du séjour.
+        </Text>
+        <Text style={{ color: '#777', fontSize: 12 }}>
+          Séjour : {[trip?.neighborhood, trip?.destination].filter(Boolean).join(', ')}
+        </Text>
+        <TextInput
+          value={excursionDestination}
+          onChangeText={setExcursionDestination}
+          placeholder="Ville d’excursion (ex. Burano, Italie)"
+          style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 10 }}
+        />
+        <TextInput
+          value={excursionNeighborhood}
+          onChangeText={setExcursionNeighborhood}
+          placeholder="Quartier d’excursion (optionnel)"
+          style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 10 }}
+        />
+        <Pressable
+          accessibilityRole="button"
+          disabled={searching}
+          onPress={() => saveExcursionLocation()}
+          style={{ backgroundColor: '#6c4cc4', borderRadius: 8, padding: 10, opacity: searching ? 0.6 : 1 }}
+        >
+          <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>Enregistrer la zone</Text>
+        </Pressable>
+      </View>
 
       <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 13, gap: 10, borderWidth: 1, borderColor: '#e5e7eb' }}>
         <Text style={{ fontWeight: '700' }}>Rechercher par thème</Text>

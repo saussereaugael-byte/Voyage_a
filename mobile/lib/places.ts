@@ -106,16 +106,27 @@ async function googleNearby(
 }
 
 export async function geocodeCity(city: string): Promise<GeoPoint | null> {
-  try {
-    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=fr`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const json = await res.json() as { results?: { latitude: number; longitude: number }[] };
-    if (!json.results?.length) return null;
-    return { latitude: json.results[0].latitude, longitude: json.results[0].longitude };
-  } catch {
-    return null;
+  const parts = city.split(',').map((part) => part.trim()).filter(Boolean);
+  const candidates = [...new Set([
+    city,
+    ...(parts.length > 2 ? parts.slice(0, -2) : parts.slice(0, -1)),
+    parts.length > 1 ? parts.slice(-2).join(", ") : null,
+    ...parts,
+  ])].filter((candidate): candidate is string => Boolean(candidate));
+  for (const candidate of candidates) {
+    try {
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(candidate)}&count=1&language=fr`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const json = await res.json() as { results?: { latitude: number; longitude: number }[] };
+      if (json.results?.length) {
+        return { latitude: json.results[0].latitude, longitude: json.results[0].longitude };
+      }
+    } catch {
+      return null;
+    }
   }
+  return null;
 }
 
 function distanceMeters(aLat: number, aLng: number, bLat: number, bLng: number): number {
@@ -266,8 +277,7 @@ function mergePlaces(places: Place[]): Place[] {
 }
 
 async function nearbyPlaces(city: string, type: string, query: string, limit: number): Promise<Place[]> {
-  const destination = city.split(',').pop()?.trim() ?? city;
-  const geo = await geocodeCity(city) ?? await geocodeCity(destination);
+  const geo = await geocodeCity(city);
   const [google, photon] = await Promise.all([
     geo ? googleNearby(geo, type, limit) : Promise.resolve([]),
     photonNearby(city, query, geo, limit),

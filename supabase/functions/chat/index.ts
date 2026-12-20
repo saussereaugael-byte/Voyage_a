@@ -22,6 +22,8 @@ import {
   searchAndSaveSuggestionsWithDiagnostics,
   type SuggestionInput,
   type SuggestionTheme,
+  tripAreaName,
+  tripLocality,
 } from "../_shared/places.ts";
 
 const cors = {
@@ -233,12 +235,12 @@ serve(async (req) => {
       ).join(", ");
       const baseReply = suggestions.length
         ? `J’ai trouvé ${suggestions.length} lieu(x) nommé(s) près de ${
-          trip.neighborhood ?? trip.destination
+          tripAreaName(trip)
         }${
           names ? `, dont ${names}` : ""
         }. Tu peux les consulter, les enregistrer ou les ajouter au planning.`
         : `Je n’ai pas trouvé de lieu nommé assez fiable près de ${
-          trip.neighborhood ?? trip.destination
+          tripAreaName(trip)
         }. Tu peux relancer la recherche depuis le portail de suggestions.`;
       const diagnosticText = diagnostics
         .filter((diagnostic) =>
@@ -318,7 +320,8 @@ serve(async (req) => {
         depart: trip.departure_datetime,
         retour: trip.return_departure_datetime,
       },
-      quartier: trip.neighborhood,
+      quartier: tripLocality(trip),
+      quartier_residence: trip.neighborhood,
       voyageurs: travelers,
       themes_par_jour: dayThemes,
       nombre_de_jours: tripDayCount(trip, planningRows),

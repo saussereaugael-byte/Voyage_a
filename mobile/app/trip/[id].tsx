@@ -110,6 +110,11 @@ export default function TripDetailScreen() {
           <Text style={{ color: '#8a6d1a', fontSize: 12 }}>Horaires saisis manuellement (estimés)</Text>
         ) : null}
         <Text style={{ color: '#555' }}>🏨 Quartier : {trip.neighborhood ?? '—'}</Text>
+        {trip.excursion_destination || trip.excursion_neighborhood ? (
+          <Text style={{ color: '#555' }}>
+            🧭 Excursions : {[trip.excursion_neighborhood, trip.excursion_destination].filter(Boolean).join(', ')}
+          </Text>
+        ) : null}
         <Text style={{ color: '#555' }}>
           👥 {travelers.filter((t) => t.kind === 'adult').length} adulte(s)
           {kids.length ? ` · ${kids.length} enfant(s) (${kids.map((k) => `${k.age} ans${k.walks === false ? ', poussette' : ''}`).join(', ')})` : ''}

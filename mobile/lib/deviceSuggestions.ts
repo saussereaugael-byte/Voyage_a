@@ -31,7 +31,10 @@ export async function searchAndSaveDeviceSuggestions(
   theme: SuggestionTheme,
   limit = 6,
 ): Promise<{ suggestions: Suggestion[]; message: string }> {
-  const locality = [trip.neighborhood, trip.destination].filter(Boolean).join(', ');
+  const locality = [
+    trip.excursion_neighborhood ?? trip.neighborhood,
+    trip.excursion_destination ?? trip.destination,
+  ].filter(Boolean).join(', ');
   const places = await searchPlacesForTheme(locality, theme, limit);
   if (places.length === 0) {
     return { suggestions: [], message: `Aucun lieu trouvé depuis votre appareil près de ${locality}.` };

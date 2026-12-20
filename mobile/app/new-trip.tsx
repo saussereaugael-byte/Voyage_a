@@ -40,6 +40,8 @@ export default function NewTripScreen() {
   const [adults, setAdults] = useState('2');
   const [children, setChildren] = useState<ChildDraft[]>([]);
   const [neighborhood, setNeighborhood] = useState('');
+  const [excursionDestination, setExcursionDestination] = useState('');
+  const [excursionNeighborhood, setExcursionNeighborhood] = useState('');
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,6 +79,8 @@ export default function NewTripScreen() {
         return_departure_datetime: ret,
         schedule_estimated: true,
         neighborhood: neighborhood.trim() || null,
+        excursion_destination: excursionDestination.trim() || null,
+        excursion_neighborhood: excursionNeighborhood.trim() || null,
         status: 'brouillon',
       })
       .select()
@@ -171,7 +175,14 @@ export default function NewTripScreen() {
         ))}
 
         <Section title="SÉJOUR" />
-        <Field label="Quartier de séjour" value={neighborhood} onChangeText={setNeighborhood} placeholder="Shinjuku" />
+        <Field label="Quartier de séjour" value={neighborhood} onChangeText={setNeighborhood} placeholder="Cannaregio" />
+
+        <Section title="EXCURSIONS (OPTIONNEL)" />
+        <Text style={{ color: '#777', fontSize: 12, lineHeight: 17 }}>
+          Utilise une autre ville ou un autre quartier pour les suggestions, sans modifier le lieu du séjour.
+        </Text>
+        <Field label="Ville d’excursion" value={excursionDestination} onChangeText={setExcursionDestination} placeholder="Burano" />
+        <Field label="Quartier d’excursion" value={excursionNeighborhood} onChangeText={setExcursionNeighborhood} placeholder="Centre de Burano" />
 
         {error ? <Text style={{ color: 'red' }}>{error}</Text> : null}
         {busy ? (

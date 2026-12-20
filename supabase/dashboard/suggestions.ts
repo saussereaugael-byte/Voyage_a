@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.1";
-import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/ai.ts";
+import { callMistralJson } from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/ai.ts";
 import {
   isSuggestionTheme,
   placeToSuggestion,
@@ -8,8 +8,9 @@ import {
   searchPlacesWithDiagnostics,
   type SuggestionInput,
   type SuggestionTheme,
+  tripLocality,
   type TripPlaceContext,
-} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/bf0727166633fb5dd8571b0e0f989145da97e870/supabase/functions/_shared/places.ts";
+} from "https://raw.githubusercontent.com/saussereaugael-byte/Voyage_a/9d322d3997c4febad73f29dfd9759a6415950865/supabase/functions/_shared/places.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -131,7 +132,9 @@ serve(async (req) => {
       : "visite";
     const { data: trip, error: tripError } = await supabase
       .from("trips")
-      .select("id, destination, neighborhood")
+      .select(
+        "id, destination, neighborhood, excursion_destination, excursion_neighborhood",
+      )
       .eq("id", tripId)
       .eq("user_id", userData.user.id)
       .single();
@@ -166,7 +169,9 @@ serve(async (req) => {
       ],
       diagnostics: result.diagnostics,
       message: suggestions.length
-        ? `${suggestions.length} suggestion(s) documentée(s) pour ${trip.destination}.`
+        ? `${suggestions.length} suggestion(s) documentée(s) pour ${
+          tripLocality(trip)
+        }.`
         : "Aucun lieu nommé trouvé. Élargis la recherche ou réessaie plus tard.",
     });
   } catch (error) {
