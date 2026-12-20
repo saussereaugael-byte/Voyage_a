@@ -24,6 +24,69 @@ export function isTravelRequest(message: string): boolean {
     .test(normalized(message));
 }
 
+export interface DestinationRequest {
+  title: string;
+  destination: string;
+  neighborhood: string | null;
+}
+
+function cleanDestination(value: string): string {
+  return value
+    .replace(
+      /\s+(?:comme|pour|dans|sur)\s+(?:ma|mon|le|la|les)?\s*(?:destination|voyage|excursion|planning).*$/i,
+      "",
+    )
+    .replace(/\s+(?:à|a|dans)\s+(?:mes\s+)?(?:excursions|destinations).*$/i, "")
+    .replace(/[.!?,;]+$/, "")
+    .replace(/^(?:à|a|de|du|des)\s+/i, "")
+    .trim()
+    .slice(0, 160);
+}
+
+export function parseDestinationRequest(
+  message: string,
+): DestinationRequest | null {
+  const patterns = [
+    /(?:ajoute|ajouter|crée|creer)\s+(?:une?\s+)?((?:le\s+)?quartier\s+.+)/i,
+    /(?:ajoute|ajouter|crée|creer)\s+(?:une?\s+)?(?:destination|excursion)\s+(?:à|a|de|du|des|le|la|les|l'|l’)?\s*(.+)/i,
+    /(?:ajoute|ajouter)\s+(?:à|a|de|du|des)?\s*(.+?)\s+(?:comme|en tant que)\s+(?:destination|excursion)/i,
+    /(?:je veux|je souhaite|je voudrais)\s+(?:explorer|visiter|découvrir|decouvrir|aller\s+(?:à|a))\s+(.+)/i,
+    /^(?:explorer|visiter|découvrir|decouvrir)\s+(.+)/i,
+    /(?:ajoute|ajouter)\s+(.+?)\s+(?:à|a|dans)\s+(?:mes\s+)?(?:excursions|destinations)/i,
+  ];
+  for (const pattern of patterns) {
+    const match = message.trim().match(pattern);
+    const destination = match?.[1] ? cleanDestination(match[1]) : "";
+    if (!destination) continue;
+    if (
+      !/^(?:ajoute|ajouter|crée|creer)\b/i.test(message.trim()) &&
+      themeFromMessage(destination)
+    ) continue;
+    const quarter = destination.match(
+      /^(?:le\s+)?quartier\s+(.+?)\s+(?:à|a|de|du)\s+(.+)$/i,
+    );
+    if (quarter) {
+      return {
+        title: quarter[1].trim(),
+        destination: quarter[2].trim(),
+        neighborhood: quarter[1].trim(),
+      };
+    }
+    return { title: destination, destination, neighborhood: null };
+  }
+  return null;
+}
+
+export function isNearbyLocationSearch(message: string): boolean {
+  if (parseDestinationRequest(message)) return false;
+  const text = normalized(message);
+  const area = /quartier|ville|destination|localite|commune|environs|alentours/;
+  const proximity = /proche|proximite|alentours|autour|voisin|pres de|environs/;
+  const search =
+    /cherche|recherche|trouve|quels|quelles|donne|affiche|montre|liste|connai|decouvrir|explorer|propose|suggere/;
+  return area.test(text) && proximity.test(text) && search.test(text);
+}
+
 export function isRefusalReply(reply: string): boolean {
   return /je ne peux|je ne suis pas en mesure|impossible de repondre|desole.*(pas|impossible)/
     .test(normalized(reply));

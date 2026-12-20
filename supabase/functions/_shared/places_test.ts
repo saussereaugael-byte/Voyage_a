@@ -4,6 +4,7 @@ import {
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   placeToSuggestion,
+  searchNearbyLocations,
   searchPlacesWithDiagnostics,
   themeFromMessage,
   tripLocality,
@@ -67,6 +68,63 @@ Deno.test("tripLocality utilise la zone d’excursion sans modifier le séjour",
     }),
     "Le Marais, Paris",
   );
+});
+
+Deno.test("searchNearbyLocations accepte les zones proches et exclut les restaurants", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = Deno.env.get("GOOGLE_PLACES_API_KEY");
+  let textQuery = "";
+  Deno.env.set("GOOGLE_PLACES_API_KEY", "test-secret");
+  globalThis.fetch = (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    const url = requestUrl(input);
+    if (url.includes("geocoding-api.open-meteo.com")) {
+      return Promise.resolve(
+        new Response(JSON.stringify({
+          results: [{ latitude: 45.43713, longitude: 12.33265 }],
+        })),
+      );
+    }
+    if (url.includes("places:searchText")) {
+      textQuery =
+        (JSON.parse(String(init?.body)) as { textQuery: string }).textQuery;
+      return Promise.resolve(
+        new Response(JSON.stringify({
+          places: [
+            {
+              id: "burano",
+              displayName: { text: "Burano" },
+              types: ["island", "political"],
+              formattedAddress: "Burano, Venise, Italie",
+              location: { latitude: 45.48548, longitude: 12.41696 },
+            },
+            {
+              id: "restaurant",
+              displayName: { text: "Restaurant du Test" },
+              types: ["restaurant"],
+              location: { latitude: 45.437, longitude: 12.333 },
+            },
+          ],
+        })),
+      );
+    }
+    return Promise.reject(new Error(`Unexpected URL: ${url}`));
+  };
+  try {
+    const result = await searchNearbyLocations({
+      ...trip,
+      destination: "Venise, Italie",
+      neighborhood: "Cannaregio",
+    });
+    assertEquals(result.places.length, 1);
+    assertEquals(result.places[0].name, "Burano");
+    assert(textQuery.includes("Cannaregio, Venise, Italie"));
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreKey("GOOGLE_PLACES_API_KEY", originalKey);
+  }
 });
 
 Deno.test("searchPlaces utilise uniquement Google Texte avec un payload minimal", async () => {

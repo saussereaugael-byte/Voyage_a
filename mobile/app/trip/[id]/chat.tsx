@@ -109,7 +109,7 @@ export default function ChatScreen() {
         if (error) {
           failure = await functionErrorMessage(error);
           shouldUseDeviceFallback = canUseDeviceFallback;
-        } else if (typeof data?.reply === 'string' && /je ne peux|pas trouvé|pas compris/i.test(data.reply)) {
+        } else if (typeof data?.reply === 'string' && /je ne peux|pas compris|pas trouvé de lieu/i.test(data.reply)) {
           shouldUseDeviceFallback = canUseDeviceFallback;
         }
       } catch (cause) {
