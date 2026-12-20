@@ -14,6 +14,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SuggestionCard from '../../../components/SuggestionCard';
+import { respondWithDeviceSuggestions } from '../../../lib/deviceSuggestions';
 import { functionErrorMessage } from '../../../lib/functionError';
 import { tripDays } from '../../../lib/planner';
 import { supabase } from '../../../lib/supabase';
@@ -56,6 +57,7 @@ export default function ChatScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [trip, setTrip] = useState<Trip | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [days, setDays] = useState<string[]>([]);
   const [input, setInput] = useState('');
@@ -76,7 +78,10 @@ export default function ChatScreen() {
       })));
     }
     if (suggestionData) setSuggestions(suggestionData as Suggestion[]);
-    if (tripData) setDays(tripDays(tripData as Trip));
+    if (tripData) {
+      setTrip(tripData as Trip);
+      setDays(tripDays(tripData as Trip));
+    }
   }, [id]);
 
   useFocusEffect(useCallback(() => {
@@ -94,13 +99,31 @@ export default function ChatScreen() {
     setBusy(true);
     try {
       let failure: string | null = null;
+      const normalized = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const canUseDeviceFallback = !/supprime|retire|allege|deplace|reorganise|remplace/.test(normalized);
+      let shouldUseDeviceFallback = false;
       try {
-        const { error } = await supabase.functions.invoke('chat', {
+        const { data, error } = await supabase.functions.invoke('chat', {
           body: { trip_id: id, message: text },
         });
-        if (error) failure = await functionErrorMessage(error);
+        if (error) {
+          failure = await functionErrorMessage(error);
+          shouldUseDeviceFallback = canUseDeviceFallback;
+        } else if (typeof data?.reply === 'string' && /je ne peux|pas trouvé|pas compris/i.test(data.reply)) {
+          shouldUseDeviceFallback = canUseDeviceFallback;
+        }
       } catch (cause) {
         failure = await functionErrorMessage(cause);
+        shouldUseDeviceFallback = canUseDeviceFallback;
+      }
+      if (shouldUseDeviceFallback && trip) {
+        try {
+          await respondWithDeviceSuggestions(supabase, trip, text);
+          failure = null;
+        } catch (cause) {
+          const deviceError = await functionErrorMessage(cause);
+          failure = failure ? `${failure} · ${deviceError}` : deviceError;
+        }
       }
       await load();
       if (failure) {

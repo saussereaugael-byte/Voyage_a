@@ -48,7 +48,7 @@ supabase functions deploy chat
 supabase functions deploy suggestions
 ```
 
-Activer **Places API (New)** pour la clé Google serveur. `GOOGLE_PLACES_API_KEY` est lu uniquement par les Edge Functions et n’est jamais renvoyée aux clients. La requête Google utilise un payload minimal pour maximiser sa compatibilité. Si elle est absente ou refusée, le portail affiche le diagnostic et la recherche continue avec **OpenStreetMap/Nominatim**, puis **OpenStreetMap/Photon** si Nominatim échoue. Pour une erreur Google `400` ou `403`, vérifier l’API activée, la validité de la clé et ses restrictions d’API ; une clé serveur ne doit pas être bloquée par des règles de référant prévues pour un site web. Si Mistral est absent ou refuse une demande liée au voyage, le chat bascule sur une recherche locale de lieux ; les réponses conversationnelles générales restent désactivées.
+Activer **Places API (New)** pour la clé Google serveur. `GOOGLE_PLACES_API_KEY` est lu uniquement par les Edge Functions et n’est jamais renvoyée aux clients. **Supabase utilise uniquement Google Places** : une recherche texte au payload minimal, puis **Places Nearby** si elle ne retourne rien ou reçoit un HTTP 400. Si l’Edge Function échoue ou ne retourne aucun lieu, le portail et le chat mobile effectuent la recherche **depuis le téléphone** avec **OpenStreetMap/Photon**, puis Nominatim en dernier recours, et enregistrent les suggestions avec les politiques RLS. Pour une erreur Google `400` ou `403`, vérifier l’API activée, la validité de la clé, la facturation et ses restrictions d’API ; une clé serveur ne doit pas être bloquée par des règles de référant prévues pour un site web. Si Mistral est absent ou refuse une demande liée au voyage, le chat bascule sur une recherche locale de lieux ; les réponses conversationnelles générales restent désactivées.
 
 Les fonctions utilisent la clé anon et le JWT de l’utilisateur ; les politiques RLS et la vérification explicite du propriétaire du voyage s’appliquent aux lectures et écritures.
 
@@ -74,8 +74,8 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute ces 
 
 ## Sources et vérification des informations
 
-- Google Places : identité du lieu, adresse, coordonnées et lien Google Maps.
-- OpenStreetMap via Nominatim, puis Photon en secours : complément de lieux, adresse, cuisine, horaires et accessibilité renseignés par la communauté.
+- Google Places Texte et Nearby, côté Supabase : identité du lieu, adresse, coordonnées et lien Google Maps.
+- OpenStreetMap via Photon puis Nominatim, uniquement dans le secours depuis le téléphone : complément de lieux, adresse, cuisine, horaires et accessibilité renseignés par la communauté.
 - Mistral AI : idées et rédaction contextualisée, clairement distinguées des fiches sourcées.
 
 Les horaires, prix et disponibilités peuvent changer. L’utilisateur doit les revérifier avant le départ.

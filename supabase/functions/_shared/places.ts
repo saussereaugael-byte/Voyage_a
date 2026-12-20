@@ -69,7 +69,7 @@ export interface Place {
 }
 
 export interface ProviderDiagnostic {
-  provider: "google" | "nominatim" | "photon";
+  provider: "google";
   status: "ok" | "empty" | "not_configured" | "error";
   count: number;
   message: string | null;
@@ -118,43 +118,6 @@ interface GoogleResponse {
   places?: GooglePlace[];
 }
 
-interface NominatimPlace {
-  osm_type?: string;
-  osm_id?: number;
-  lat?: string;
-  lon?: string;
-  category?: string;
-  type?: string;
-  name?: string;
-  display_name?: string;
-  extratags?: Record<string, string>;
-}
-
-interface PhotonFeature {
-  properties?: {
-    osm_type?: string;
-    osm_id?: number;
-    osm_key?: string;
-    osm_value?: string;
-    name?: string;
-    housenumber?: string;
-    street?: string;
-    locality?: string;
-    district?: string;
-    city?: string;
-    postcode?: string;
-    country?: string;
-    opening_hours?: string;
-    cuisine?: string;
-    website?: string;
-  };
-  geometry?: { coordinates?: [number, number] };
-}
-
-interface PhotonResponse {
-  features?: PhotonFeature[];
-}
-
 const THEME_LABELS: Record<SuggestionTheme, string> = {
   musee: "Musées et culture",
   gastronomie: "Gastronomie",
@@ -166,6 +129,17 @@ const THEME_LABELS: Record<SuggestionTheme, string> = {
   sport: "Sport et plein air",
 };
 
+const GOOGLE_TYPES: Record<SuggestionTheme, string> = {
+  musee: "museum",
+  gastronomie: "restaurant",
+  visite: "tourist_attraction",
+  bateau: "tourist_attraction",
+  parc: "park",
+  shopping: "shopping_mall",
+  famille: "tourist_attraction",
+  sport: "park",
+};
+
 const GOOGLE_QUERIES: Record<SuggestionTheme, string> = {
   musee: "musée",
   gastronomie: "restaurant",
@@ -175,17 +149,6 @@ const GOOGLE_QUERIES: Record<SuggestionTheme, string> = {
   shopping: "centre commercial marché",
   famille: "activité familiale aquarium parc de loisirs",
   sport: "activité sportive plein air",
-};
-
-const NOMINATIM_QUERIES: Record<SuggestionTheme, string> = {
-  musee: "museum",
-  gastronomie: "restaurant",
-  visite: "tourist attraction",
-  bateau: "boat cruise",
-  parc: "park",
-  shopping: "shopping mall",
-  famille: "family attraction",
-  sport: "sports activity",
 };
 
 const DEFAULT_DURATIONS: Record<SuggestionTheme, number> = {
@@ -391,6 +354,9 @@ async function searchGoogle(
           ) <= 5000
       )
       .slice(0, limit);
+    if (places.length === 0) {
+      return await searchGoogleNearby(trip, theme, geo, limit, apiKey);
+    }
     return {
       places,
       diagnostic: {
@@ -398,6 +364,90 @@ async function searchGoogle(
         status: places.length ? "ok" : "empty",
         count: places.length,
         message: places.length ? null : "Aucun résultat Google Places.",
+      },
+    };
+  } catch (error) {
+    if (publicError(error).startsWith("HTTP 400")) {
+      return await searchGoogleNearby(trip, theme, geo, limit, apiKey);
+    }
+    return {
+      places: [],
+      diagnostic: {
+        provider: "google",
+        status: "error",
+        count: 0,
+        message: publicError(error),
+      },
+    };
+  }
+}
+
+async function searchGoogleNearby(
+  trip: TripPlaceContext,
+  theme: SuggestionTheme,
+  geo: GeoPoint,
+  limit: number,
+  apiKey: string,
+): Promise<ProviderResult> {
+  try {
+    const json = await fetchJson<GoogleResponse>(
+      "https://places.googleapis.com/v1/places:searchNearby",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": apiKey,
+          "X-Goog-FieldMask": [
+            "places.id",
+            "places.displayName",
+            "places.types",
+            "places.formattedAddress",
+            "places.location",
+            "places.googleMapsUri",
+          ].join(","),
+        },
+        body: JSON.stringify({
+          includedTypes: [GOOGLE_TYPES[theme]],
+          maxResultCount: Math.min(Math.max(limit, 1), 20),
+          locationRestriction: {
+            circle: { center: geo, radius: 5000 },
+          },
+        }),
+      },
+    );
+    const places = (json.places ?? [])
+      .filter((place) => Boolean(place.id && place.displayName?.text))
+      .map((place): Place => ({
+        id: `google:${place.id ?? ""}`,
+        name: place.displayName?.text ?? "",
+        kind: place.types?.[0] ?? THEME_LABELS[theme],
+        description: null,
+        address: place.formattedAddress ?? null,
+        lat: typeof place.location?.latitude === "number"
+          ? place.location.latitude
+          : null,
+        lng: typeof place.location?.longitude === "number"
+          ? place.location.longitude
+          : null,
+        openingHours: null,
+        priceLevel: null,
+        rating: null,
+        ratingCount: null,
+        source: "google",
+        sourceName: "Google Places",
+        sourceUrl: safeUrl(place.googleMapsUri ?? null),
+        externalUrl: null,
+      }))
+      .slice(0, limit);
+    return {
+      places,
+      diagnostic: {
+        provider: "google",
+        status: places.length ? "ok" : "empty",
+        count: places.length,
+        message: places.length
+          ? null
+          : `Aucun résultat Google Places à proximité de ${locality(trip)}.`,
       },
     };
   } catch (error) {
@@ -424,261 +474,6 @@ function coordinatesDistanceMeters(
   return Math.sqrt(lat * lat + lng * lng);
 }
 
-async function searchNominatim(
-  trip: TripPlaceContext,
-  theme: SuggestionTheme,
-  geo: GeoPoint | null,
-  limit: number,
-): Promise<ProviderResult> {
-  try {
-    const query = `${NOMINATIM_QUERIES[theme]} near ${locality(trip)}`;
-    const url =
-      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=${
-        Math.min(Math.max(limit * 2, 1), 50)
-      }&addressdetails=1&extratags=1&accept-language=fr&q=${
-        encodeURIComponent(query)
-      }`;
-    const json = await fetchJson<NominatimPlace[]>(url, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent":
-          "Voyage_a/1.0 (https://github.com/saussereaugael-byte/Voyage_a)",
-      },
-    });
-    const places = json
-      .filter((place) =>
-        Boolean(
-          place.name && place.osm_id && place.lat && place.lon,
-        )
-      )
-      .map((place): Place => {
-        const type = place.osm_type ?? "node";
-        const tags = place.extratags ?? {};
-        const lat = Number(place.lat);
-        const lng = Number(place.lon);
-        const details = [
-          tags.cuisine ? `Cuisine : ${tags.cuisine}` : null,
-          tags.description ?? null,
-          tags.wheelchair === "yes"
-            ? "Accessibilité fauteuil roulant indiquée sur OpenStreetMap"
-            : null,
-        ].filter(Boolean);
-        return {
-          id: `osm:${type}/${place.osm_id ?? ""}`,
-          name: place.name ?? "",
-          kind: place.type ?? place.category ?? THEME_LABELS[theme],
-          description: details.length ? details.join(" · ") : null,
-          address: place.display_name ?? null,
-          lat,
-          lng,
-          openingHours: tags.opening_hours ?? null,
-          priceLevel: null,
-          rating: null,
-          ratingCount: null,
-          source: "osm",
-          sourceName: "OpenStreetMap",
-          sourceUrl: safeUrl(
-            `https://www.openstreetmap.org/${type}/${place.osm_id ?? ""}`,
-          ),
-          externalUrl: safeUrl(tags.website ?? tags["contact:website"] ?? null),
-        };
-      })
-      .filter((place) =>
-        geo === null || place.lat === null || place.lng === null ||
-        coordinatesDistanceMeters(
-            place.lat,
-            place.lng,
-            geo.latitude,
-            geo.longitude,
-          ) <= 5000
-      )
-      .slice(0, limit);
-    return {
-      places,
-      diagnostic: {
-        provider: "nominatim",
-        status: places.length ? "ok" : "empty",
-        count: places.length,
-        message: places.length
-          ? null
-          : "Aucun résultat OpenStreetMap/Nominatim.",
-      },
-    };
-  } catch (error) {
-    return {
-      places: [],
-      diagnostic: {
-        provider: "nominatim",
-        status: "error",
-        count: 0,
-        message: publicError(error),
-      },
-    };
-  }
-}
-
-async function searchPhoton(
-  trip: TripPlaceContext,
-  theme: SuggestionTheme,
-  geo: GeoPoint | null,
-  limit: number,
-): Promise<ProviderResult> {
-  try {
-    const query = `${NOMINATIM_QUERIES[theme]} ${locality(trip)}`;
-    const bias = geo ? `&lat=${geo.latitude}&lon=${geo.longitude}` : "";
-    const url = `https://photon.komoot.io/api/?q=${
-      encodeURIComponent(query)
-    }&limit=${Math.min(Math.max(limit * 2, 1), 50)}&lang=fr${bias}`;
-    const json = await fetchJson<PhotonResponse>(url, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent":
-          "Voyage_a/1.0 (https://github.com/saussereaugael-byte/Voyage_a)",
-      },
-    });
-    const osmTypes: Record<string, string> = {
-      N: "node",
-      W: "way",
-      R: "relation",
-    };
-    const places = (json.features ?? [])
-      .filter((feature) =>
-        Boolean(
-          feature.properties?.name && feature.properties.osm_id &&
-            feature.geometry?.coordinates?.length === 2,
-        )
-      )
-      .map((feature): Place => {
-        const properties = feature.properties ?? {};
-        const coordinates = feature.geometry?.coordinates ?? [0, 0];
-        const type = osmTypes[properties.osm_type ?? ""] ?? "node";
-        const lat = coordinates[1];
-        const lng = coordinates[0];
-        const address = [
-          [properties.housenumber, properties.street].filter(Boolean).join(" "),
-          properties.locality,
-          properties.district,
-          properties.city,
-          properties.postcode,
-          properties.country,
-        ].filter(Boolean).join(", ") || null;
-        const details = [
-          properties.cuisine ? `Cuisine : ${properties.cuisine}` : null,
-        ].filter(Boolean);
-        return {
-          id: `osm:${type}/${properties.osm_id ?? ""}`,
-          name: properties.name ?? "",
-          kind: properties.osm_value ?? properties.osm_key ??
-            THEME_LABELS[theme],
-          description: details.length ? details.join(" · ") : null,
-          address,
-          lat,
-          lng,
-          openingHours: properties.opening_hours ?? null,
-          priceLevel: null,
-          rating: null,
-          ratingCount: null,
-          source: "osm",
-          sourceName: "OpenStreetMap",
-          sourceUrl: safeUrl(
-            `https://www.openstreetmap.org/${type}/${properties.osm_id ?? ""}`,
-          ),
-          externalUrl: safeUrl(properties.website ?? null),
-        };
-      })
-      .filter((place) =>
-        geo === null || place.lat === null || place.lng === null ||
-        coordinatesDistanceMeters(
-            place.lat,
-            place.lng,
-            geo.latitude,
-            geo.longitude,
-          ) <= 5000
-      )
-      .slice(0, limit);
-    return {
-      places,
-      diagnostic: {
-        provider: "photon",
-        status: places.length ? "ok" : "empty",
-        count: places.length,
-        message: places.length ? null : "Aucun résultat OpenStreetMap/Photon.",
-      },
-    };
-  } catch (error) {
-    return {
-      places: [],
-      diagnostic: {
-        provider: "photon",
-        status: "error",
-        count: 0,
-        message: publicError(error),
-      },
-    };
-  }
-}
-
-function normalizedName(name: string): string {
-  return name.toLowerCase().normalize("NFD").replace(
-    /[\u0300-\u036f]/g,
-    "",
-  ).replace(/[^\p{L}\p{N}]/gu, "");
-}
-
-function distanceMeters(a: Place, b: Place): number | null {
-  if (a.lat === null || a.lng === null || b.lat === null || b.lng === null) {
-    return null;
-  }
-  return coordinatesDistanceMeters(a.lat, a.lng, b.lat, b.lng);
-}
-
-function mergePlaces(places: Place[]): Place[] {
-  const merged: Place[] = [];
-  for (const place of places) {
-    const index = merged.findIndex((candidate) => {
-      if (normalizedName(candidate.name) !== normalizedName(place.name)) {
-        return false;
-      }
-      const distance = distanceMeters(candidate, place);
-      return distance === null || distance <= 300;
-    });
-    if (index === -1) {
-      merged.push(place);
-      continue;
-    }
-    const current = merged[index];
-    const primary = current.source === "google" ? current : place;
-    const secondary = primary === current ? place : current;
-    const bothSources = primary.sourceName === secondary.sourceName
-      ? primary.sourceName
-      : "Google Places + OpenStreetMap";
-    merged[index] = {
-      ...secondary,
-      ...primary,
-      description: primary.description ?? secondary.description,
-      openingHours: primary.openingHours ?? secondary.openingHours,
-      externalUrl: primary.externalUrl ?? secondary.externalUrl,
-      sourceName: bothSources,
-    };
-  }
-  return merged.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-}
-
-function selectPlaces(places: Place[], limit: number): Place[] {
-  const googlePlaces = places.filter((place) => place.source === "google");
-  const osmPlaces = places.filter((place) => place.source === "osm");
-  const reservedOsm = limit >= 4 ? Math.min(2, limit - 1) : 0;
-  const googleCount = Math.min(googlePlaces.length, limit - reservedOsm);
-  const selectedGoogle = googlePlaces.slice(0, googleCount);
-  const selectedOsm = osmPlaces.slice(0, limit - googleCount);
-  const remaining = limit - selectedGoogle.length - selectedOsm.length;
-  return [
-    ...selectedGoogle,
-    ...selectedOsm,
-    ...googlePlaces.slice(googleCount, googleCount + remaining),
-  ];
-}
-
 export async function searchPlacesWithDiagnostics(
   trip: TripPlaceContext,
   theme: SuggestionTheme,
@@ -686,26 +481,10 @@ export async function searchPlacesWithDiagnostics(
 ): Promise<PlaceSearchResult> {
   const resultLimit = Math.max(1, limit);
   const geo = await locateTrip(trip);
-  const [google, nominatim] = await Promise.all([
-    searchGoogle(trip, theme, geo, resultLimit),
-    searchNominatim(trip, theme, geo, resultLimit),
-  ]);
-  const needsPhoton = nominatim.diagnostic.status === "error" ||
-    (google.places.length === 0 && nominatim.places.length === 0);
-  const photon = needsPhoton
-    ? await searchPhoton(trip, theme, geo, resultLimit)
-    : null;
-  const osmPlaces = nominatim.places.length
-    ? nominatim.places
-    : photon?.places ?? [];
-  const merged = mergePlaces([...google.places, ...osmPlaces]);
+  const google = await searchGoogle(trip, theme, geo, resultLimit);
   return {
-    places: selectPlaces(merged, resultLimit),
-    diagnostics: [
-      google.diagnostic,
-      nominatim.diagnostic,
-      ...(photon ? [photon.diagnostic] : []),
-    ],
+    places: google.places.slice(0, resultLimit),
+    diagnostics: [google.diagnostic],
   };
 }
 
