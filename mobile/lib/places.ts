@@ -40,6 +40,25 @@ interface NominatimPlace {
   extratags?: Record<string, string>;
 }
 
+interface PhotonFeature {
+  properties?: {
+    osm_type?: string;
+    osm_id?: number;
+    osm_key?: string;
+    osm_value?: string;
+    name?: string;
+    housenumber?: string;
+    street?: string;
+    locality?: string;
+    district?: string;
+    city?: string;
+    postcode?: string;
+    country?: string;
+    opening_hours?: string;
+  };
+  geometry?: { coordinates?: [number, number] };
+}
+
 const GOOGLE_KEY = process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY ?? '';
 
 async function googleNearby(
@@ -54,12 +73,11 @@ async function googleNearby(
       headers: {
         'Content-Type': 'application/json',
         'X-GOOG-APIKEY': GOOGLE_KEY,
-        'X-GOOG-FIELDMASK': 'places.id,places.displayName,places.types,places.photos,places.formattedAddress,places.regularOpeningHours,places.googleMapsUri,places.location',
+        'X-GOOG-FIELDMASK': 'places.id,places.displayName,places.types,places.photos,places.formattedAddress,places.googleMapsUri,places.location',
       },
       body: JSON.stringify({
         includedTypes: [type],
         maxResultCount: limit,
-        languageCode: 'fr',
         locationRestriction: { circle: { center: geo, radius: 5000 } },
       }),
     });
@@ -109,13 +127,13 @@ async function fetchNominatimNearby(
   query: string,
   geo: GeoPoint | null,
   limit: number
-): Promise<Place[]> {
+): Promise<Place[] | null> {
   try {
     const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=${Math.min(limit * 2, 50)}&addressdetails=1&extratags=1&accept-language=fr&q=${encodeURIComponent(`${query} near ${city}`)}`;
     const res = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': 'Voyage_a/1.0' },
+      headers: { Accept: 'application/json', 'User-Agent': 'Voyage_a/1.0 (https://github.com/saussereaugael-byte/Voyage_a)' },
     });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const json = await res.json() as NominatimPlace[];
     return json
       .filter((place) => Boolean(place.name && place.osm_id && place.lat && place.lon))
@@ -141,7 +159,7 @@ async function fetchNominatimNearby(
       })
       .slice(0, limit);
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -153,7 +171,7 @@ async function nominatimNearby(
   query: string,
   geo: GeoPoint | null,
   limit: number
-): Promise<Place[]> {
+): Promise<Place[] | null> {
   const run = nominatimQueue.then(async () => {
     const wait = Math.max(0, 1100 - (Date.now() - lastNominatimRequest));
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
@@ -162,6 +180,59 @@ async function nominatimNearby(
   });
   nominatimQueue = run.then(() => undefined, () => undefined);
   return run;
+}
+
+async function photonNearby(
+  city: string,
+  query: string,
+  geo: GeoPoint | null,
+  limit: number
+): Promise<Place[]> {
+  try {
+    const bias = geo ? `&lat=${geo.latitude}&lon=${geo.longitude}` : '';
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(`${query} ${city}`)}&limit=${Math.min(limit * 2, 50)}&lang=fr${bias}`;
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Voyage_a/1.0 (https://github.com/saussereaugael-byte/Voyage_a)' },
+    });
+    if (!res.ok) return [];
+    const json = await res.json() as { features?: PhotonFeature[] };
+    const osmTypes: Record<string, string> = { N: 'node', W: 'way', R: 'relation' };
+    return (json.features ?? [])
+      .filter((feature) => Boolean(feature.properties?.name && feature.properties.osm_id && feature.geometry?.coordinates?.length === 2))
+      .map((feature): Place => {
+        const properties = feature.properties ?? {};
+        const coordinates = feature.geometry?.coordinates ?? [0, 0];
+        const type = osmTypes[properties.osm_type ?? ''] ?? 'node';
+        const address = [
+          [properties.housenumber, properties.street].filter(Boolean).join(' '),
+          properties.locality,
+          properties.district,
+          properties.city,
+          properties.postcode,
+          properties.country,
+        ].filter(Boolean).join(', ') || null;
+        return {
+          id: `osm:${type}/${properties.osm_id ?? ''}`,
+          name: properties.name ?? '',
+          kind: properties.osm_value ?? properties.osm_key ?? query,
+          photoUrl: null,
+          address,
+          openingHours: properties.opening_hours ?? null,
+          lat: coordinates[1],
+          lng: coordinates[0],
+          provider: 'osm',
+          source: 'OpenStreetMap',
+          sourceUrl: `https://www.openstreetmap.org/${type}/${properties.osm_id ?? ''}`,
+        };
+      })
+      .filter((place) => {
+        if (!geo || place.lat === null || place.lng === null) return true;
+        return distanceMeters(place.lat, place.lng, geo.latitude, geo.longitude) <= 5000;
+      })
+      .slice(0, limit);
+  } catch {
+    return [];
+  }
 }
 
 function normalizedName(name: string): string {
@@ -195,11 +266,13 @@ function mergePlaces(places: Place[]): Place[] {
 async function nearbyPlaces(city: string, type: string, query: string, limit: number): Promise<Place[]> {
   const destination = city.split(',').pop()?.trim() ?? city;
   const geo = await geocodeCity(city) ?? await geocodeCity(destination);
-  const [google, osm] = await Promise.all([
+  const [google, nominatim] = await Promise.all([
     geo ? googleNearby(geo, type, limit) : Promise.resolve([]),
     nominatimNearby(city, query, geo, limit),
   ]);
-  return mergePlaces([...google, ...osm]).slice(0, limit);
+  const needsPhoton = nominatim === null || (nominatim.length === 0 && google.length === 0);
+  const photon = needsPhoton ? await photonNearby(city, query, geo, limit) : [];
+  return mergePlaces([...google, ...(nominatim ?? []), ...photon]).slice(0, limit);
 }
 
 export async function nearbyRestaurants(city: string, limit = 5): Promise<Place[]> {

@@ -5,6 +5,12 @@ import {
 } from "https://esm.sh/@supabase/supabase-js@2.120.1";
 import { callMistralJson } from "../_shared/ai.ts";
 import {
+  directSearchTheme,
+  isRefusalReply,
+  isTravelRequest,
+  normalized,
+} from "../_shared/chatIntents.ts";
+import {
   normalizeOperations,
   type PlanningRow,
   tripDayCount,
@@ -16,7 +22,6 @@ import {
   searchAndSaveSuggestionsWithDiagnostics,
   type SuggestionInput,
   type SuggestionTheme,
-  themeFromMessage,
 } from "../_shared/places.ts";
 
 const cors = {
@@ -37,10 +42,6 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...cors, "Content-Type": "application/json" },
   });
-}
-
-function normalized(value: string): string {
-  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
 function cleanText(value: unknown, maxLength = 1000): string {
@@ -219,39 +220,7 @@ serve(async (req) => {
     const message = cleanText(body.message, 4000);
     if (!message) return json({ error: "message_required" }, 400);
 
-    const [
-      { data: travelers },
-      { data: planning },
-      { data: history },
-      { data: dayThemes },
-      { data: existingSuggestions },
-    ] = await Promise.all([
-      supabase.from("travelers").select("*").eq("trip_id", tripId),
-      supabase.from("planning_items").select("*").eq("trip_id", tripId).order(
-        "day_index",
-      ).order("start_time"),
-      supabase.from("chat_messages").select("role, content").eq(
-        "trip_id",
-        tripId,
-      ).order("created_at", { ascending: false }).limit(10),
-      supabase.from("day_themes").select("day_index, theme").eq(
-        "trip_id",
-        tripId,
-      ),
-      supabase.from("suggestions").select("title").eq("trip_id", tripId),
-    ]);
-    const planningRows = (planning ?? []) as PlanningRow[];
-    const text = normalized(message);
-    const theme = themeFromMessage(message);
-    const strongModification =
-      /deplace|supprime|retire|allege|reorganise|remplace|plus de|moins de/
-        .test(text);
-    const weakModification = /planning|programme|ajoute/.test(text);
-    const explicitSearch =
-      /cherche|recherche|trouve|trouver|propose|suggere|restaur|manger|que faire|a voir/
-        .test(text);
-
-    if (theme && !strongModification && (!weakModification || explicitSearch)) {
+    const respondWithPlaces = async (theme: SuggestionTheme) => {
       const { suggestions, diagnostics } =
         await searchAndSaveSuggestionsWithDiagnostics(
           supabase,
@@ -276,11 +245,14 @@ serve(async (req) => {
           diagnostic.status === "error" ||
           (suggestions.length === 0 && diagnostic.status !== "ok")
         )
-        .map((diagnostic) =>
-          `${
-            diagnostic.provider === "google" ? "Google Places" : "Nominatim"
-          } : ${diagnostic.message ?? diagnostic.status}`
-        )
+        .map((diagnostic) => {
+          const provider = diagnostic.provider === "google"
+            ? "Google Places"
+            : diagnostic.provider === "nominatim"
+            ? "Nominatim"
+            : "Photon";
+          return `${provider} : ${diagnostic.message ?? diagnostic.status}`;
+        })
         .join(" · ");
       const reply = diagnosticText
         ? `${baseReply}\n\nDiagnostic : ${diagnosticText}`
@@ -317,7 +289,32 @@ serve(async (req) => {
         diagnostics,
         message: assistant,
       });
-    }
+    };
+
+    const [
+      { data: travelers },
+      { data: planning },
+      { data: history },
+      { data: dayThemes },
+      { data: existingSuggestions },
+    ] = await Promise.all([
+      supabase.from("travelers").select("*").eq("trip_id", tripId),
+      supabase.from("planning_items").select("*").eq("trip_id", tripId).order(
+        "day_index",
+      ).order("start_time"),
+      supabase.from("chat_messages").select("role, content").eq(
+        "trip_id",
+        tripId,
+      ).order("created_at", { ascending: false }).limit(10),
+      supabase.from("day_themes").select("day_index, theme").eq(
+        "trip_id",
+        tripId,
+      ),
+      supabase.from("suggestions").select("title").eq("trip_id", tripId),
+    ]);
+    const planningRows = (planning ?? []) as PlanningRow[];
+    const theme = directSearchTheme(message);
+    if (theme) return await respondWithPlaces(theme);
 
     const context = {
       date_du_jour: new Date().toISOString(),
@@ -335,11 +332,13 @@ serve(async (req) => {
         suggestion,
       ) => suggestion.title),
     };
-    const parsed = await callMistralJson([
-      {
-        role: "system",
-        content:
-          `Tu es l'assistant concret de planification de Voyage_a. Tu aides volontiers pour trouver des restaurants et activités, proposer des idées et modifier le planning. Ne refuse pas une demande valide liée au voyage. Réponds en français, clairement et brièvement, uniquement en JSON :
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = await callMistralJson([
+        {
+          role: "system",
+          content:
+            `Tu es l'assistant concret de planification de Voyage_a. Tu aides volontiers pour trouver des restaurants et activités, proposer des idées et modifier le planning. Ne refuse pas une demande valide liée au voyage. Réponds en français, clairement et brièvement, uniquement en JSON :
 {"reply":string,"suggestions"?:array,"planning_operations"?:array}
 
 Pour des idées ou recommandations, suggestions contient 3 à 5 objets {title,theme,description,reason,duration_min,price_estimate,external_url}. theme vaut musee, gastronomie, visite, bateau, parc, shopping, famille ou sport. description et reason documentent la suggestion en lien avec le voyage. N'invente aucun établissement, adresse, horaire, tarif ou lien : si un lieu précis n'est pas certain, propose une idée de type d'activité à vérifier. Les lieux nommés et vérifiables sont recherchés séparément dans Google Places et OpenStreetMap.
@@ -349,18 +348,28 @@ Seulement si l'utilisateur demande explicitement une modification du planning, p
 - {"operation":"delete","item_id":string}
 - {"operation":"add","day_index":number,"start_time":"HH:MM","duration_min":number,"title":string,"theme":string,"notes"?:string}
 Utilise uniquement les item_id du contexte pour update/delete. Ne renvoie jamais le planning complet. Ne modifie ni vol, ni dates, ni voyageurs. Si une information manque, pose une question et ne propose aucune opération. Les modifications seront visibles comme une proposition et ne seront appliquées qu'après clic de l'utilisateur.`,
-      },
-      ...(history ?? []).reverse().map((item) => ({
-        role: item.role,
-        content: item.content,
-      })),
-      {
-        role: "user",
-        content: `${JSON.stringify(context)}\n\nDemande : ${message}`,
-      },
-    ], 0.3);
+        },
+        ...(history ?? []).reverse().map((item) => ({
+          role: item.role,
+          content: item.content,
+        })),
+        {
+          role: "user",
+          content: `${JSON.stringify(context)}\n\nDemande : ${message}`,
+        },
+      ], 0.3);
+    } catch (error) {
+      if (isTravelRequest(message)) return await respondWithPlaces("visite");
+      throw error;
+    }
 
-    const reply = cleanText(parsed.reply, 4000) ||
+    const parsedReply = cleanText(parsed.reply, 4000);
+    if (
+      parsedReply && isRefusalReply(parsedReply) && isTravelRequest(message)
+    ) {
+      return await respondWithPlaces("visite");
+    }
+    const reply = parsedReply ||
       "Je n’ai pas compris. Peux-tu préciser ta demande ?";
     const aiSuggestions = parseAISuggestions(
       parsed.suggestions,

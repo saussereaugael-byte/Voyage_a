@@ -48,7 +48,7 @@ supabase functions deploy chat
 supabase functions deploy suggestions
 ```
 
-Activer **Places API (New)** pour la clé Google serveur. `GOOGLE_PLACES_API_KEY` est lu uniquement par les Edge Functions et n’est jamais renvoyée aux clients. Si elle est absente ou refusée, le portail affiche le diagnostic et la recherche continue avec **OpenStreetMap/Nominatim**, sans Overpass. Pour une erreur Google `400` ou `403`, vérifier l’API activée, la validité de la clé et ses restrictions d’API ; une clé serveur ne doit pas être bloquée par des règles de référant prévues pour un site web. Si Mistral est absent, les recherches de lieux restent disponibles, mais les réponses conversationnelles générales et l’enrichissement rédactionnel IA sont désactivés.
+Activer **Places API (New)** pour la clé Google serveur. `GOOGLE_PLACES_API_KEY` est lu uniquement par les Edge Functions et n’est jamais renvoyée aux clients. La requête Google utilise un payload minimal pour maximiser sa compatibilité. Si elle est absente ou refusée, le portail affiche le diagnostic et la recherche continue avec **OpenStreetMap/Nominatim**, puis **OpenStreetMap/Photon** si Nominatim échoue. Pour une erreur Google `400` ou `403`, vérifier l’API activée, la validité de la clé et ses restrictions d’API ; une clé serveur ne doit pas être bloquée par des règles de référant prévues pour un site web. Si Mistral est absent ou refuse une demande liée au voyage, le chat bascule sur une recherche locale de lieux ; les réponses conversationnelles générales restent désactivées.
 
 Les fonctions utilisent la clé anon et le JWT de l’utilisateur ; les politiques RLS et la vérification explicite du propriétaire du voyage s’appliquent aux lectures et écritures.
 
@@ -61,12 +61,12 @@ npx expo export --platform android --output-dir dist
 
 cd ..
 npx deno fmt --check supabase/functions
-npx deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/_shared/schema_test.ts
+npx deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/_shared/schema_test.ts supabase/functions/_shared/chatIntents_test.ts
 npx deno test --allow-env --allow-read supabase/functions/_shared/
 npx deno lint supabase/functions
 ```
 
-Les tests unitaires simulent Google Places et OpenStreetMap : aucun appel externe ni secret réel n’est nécessaire.
+Les tests unitaires simulent Google Places, Nominatim et Photon : aucun appel externe ni secret réel n’est nécessaire.
 
 ## Intégration continue
 
@@ -74,8 +74,8 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute ces 
 
 ## Sources et vérification des informations
 
-- Google Places : identité du lieu, adresse, coordonnées, note, niveau de prix, horaires et liens.
-- OpenStreetMap via Nominatim : complément de lieux, adresse, cuisine, horaires et accessibilité renseignés par la communauté.
+- Google Places : identité du lieu, adresse, coordonnées et lien Google Maps.
+- OpenStreetMap via Nominatim, puis Photon en secours : complément de lieux, adresse, cuisine, horaires et accessibilité renseignés par la communauté.
 - Mistral AI : idées et rédaction contextualisée, clairement distinguées des fiches sourcées.
 
 Les horaires, prix et disponibilités peuvent changer. L’utilisateur doit les revérifier avant le départ.

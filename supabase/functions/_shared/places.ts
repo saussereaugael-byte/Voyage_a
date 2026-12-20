@@ -69,7 +69,7 @@ export interface Place {
 }
 
 export interface ProviderDiagnostic {
-  provider: "google" | "nominatim";
+  provider: "google" | "nominatim" | "photon";
   status: "ok" | "empty" | "not_configured" | "error";
   count: number;
   message: string | null;
@@ -130,6 +130,31 @@ interface NominatimPlace {
   extratags?: Record<string, string>;
 }
 
+interface PhotonFeature {
+  properties?: {
+    osm_type?: string;
+    osm_id?: number;
+    osm_key?: string;
+    osm_value?: string;
+    name?: string;
+    housenumber?: string;
+    street?: string;
+    locality?: string;
+    district?: string;
+    city?: string;
+    postcode?: string;
+    country?: string;
+    opening_hours?: string;
+    cuisine?: string;
+    website?: string;
+  };
+  geometry?: { coordinates?: [number, number] };
+}
+
+interface PhotonResponse {
+  features?: PhotonFeature[];
+}
+
 const THEME_LABELS: Record<SuggestionTheme, string> = {
   musee: "Musées et culture",
   gastronomie: "Gastronomie",
@@ -139,17 +164,6 @@ const THEME_LABELS: Record<SuggestionTheme, string> = {
   shopping: "Shopping",
   famille: "Activités familiales",
   sport: "Sport et plein air",
-};
-
-const GOOGLE_TYPES: Record<SuggestionTheme, string> = {
-  musee: "museum",
-  gastronomie: "restaurant",
-  visite: "tourist_attraction",
-  bateau: "tourist_attraction",
-  parc: "park",
-  shopping: "shopping_mall",
-  famille: "tourist_attraction",
-  sport: "park",
 };
 
 const GOOGLE_QUERIES: Record<SuggestionTheme, string> = {
@@ -329,26 +343,13 @@ async function searchGoogle(
           "X-Goog-FieldMask": [
             "places.id",
             "places.displayName",
-            "places.primaryTypeDisplayName",
-            "places.types",
             "places.formattedAddress",
             "places.location",
-            "places.rating",
-            "places.userRatingCount",
-            "places.priceLevel",
-            "places.regularOpeningHours",
-            "places.websiteUri",
             "places.googleMapsUri",
           ].join(","),
         },
         body: JSON.stringify({
           textQuery: `${GOOGLE_QUERIES[theme]} à ${locality(trip)}`,
-          includedType: GOOGLE_TYPES[theme],
-          pageSize: Math.min(Math.max(limit, 1), 20),
-          languageCode: "fr",
-          locationRestriction: {
-            circle: { center: geo, radius: 5000 },
-          },
         }),
       },
     );
@@ -379,7 +380,17 @@ async function searchGoogle(
         sourceName: "Google Places",
         sourceUrl: safeUrl(place.googleMapsUri ?? null),
         externalUrl: safeUrl(place.websiteUri ?? null),
-      }));
+      }))
+      .filter((place) =>
+        place.lat === null || place.lng === null ||
+        coordinatesDistanceMeters(
+            place.lat,
+            place.lng,
+            geo.latitude,
+            geo.longitude,
+          ) <= 5000
+      )
+      .slice(0, limit);
     return {
       places,
       diagnostic: {
@@ -430,7 +441,8 @@ async function searchNominatim(
     const json = await fetchJson<NominatimPlace[]>(url, {
       headers: {
         Accept: "application/json",
-        "User-Agent": "Voyage_a/1.0",
+        "User-Agent":
+          "Voyage_a/1.0 (https://github.com/saussereaugael-byte/Voyage_a)",
       },
     });
     const places = json
@@ -497,6 +509,107 @@ async function searchNominatim(
       places: [],
       diagnostic: {
         provider: "nominatim",
+        status: "error",
+        count: 0,
+        message: publicError(error),
+      },
+    };
+  }
+}
+
+async function searchPhoton(
+  trip: TripPlaceContext,
+  theme: SuggestionTheme,
+  geo: GeoPoint | null,
+  limit: number,
+): Promise<ProviderResult> {
+  try {
+    const query = `${NOMINATIM_QUERIES[theme]} ${locality(trip)}`;
+    const bias = geo ? `&lat=${geo.latitude}&lon=${geo.longitude}` : "";
+    const url = `https://photon.komoot.io/api/?q=${
+      encodeURIComponent(query)
+    }&limit=${Math.min(Math.max(limit * 2, 1), 50)}&lang=fr${bias}`;
+    const json = await fetchJson<PhotonResponse>(url, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent":
+          "Voyage_a/1.0 (https://github.com/saussereaugael-byte/Voyage_a)",
+      },
+    });
+    const osmTypes: Record<string, string> = {
+      N: "node",
+      W: "way",
+      R: "relation",
+    };
+    const places = (json.features ?? [])
+      .filter((feature) =>
+        Boolean(
+          feature.properties?.name && feature.properties.osm_id &&
+            feature.geometry?.coordinates?.length === 2,
+        )
+      )
+      .map((feature): Place => {
+        const properties = feature.properties ?? {};
+        const coordinates = feature.geometry?.coordinates ?? [0, 0];
+        const type = osmTypes[properties.osm_type ?? ""] ?? "node";
+        const lat = coordinates[1];
+        const lng = coordinates[0];
+        const address = [
+          [properties.housenumber, properties.street].filter(Boolean).join(" "),
+          properties.locality,
+          properties.district,
+          properties.city,
+          properties.postcode,
+          properties.country,
+        ].filter(Boolean).join(", ") || null;
+        const details = [
+          properties.cuisine ? `Cuisine : ${properties.cuisine}` : null,
+        ].filter(Boolean);
+        return {
+          id: `osm:${type}/${properties.osm_id ?? ""}`,
+          name: properties.name ?? "",
+          kind: properties.osm_value ?? properties.osm_key ??
+            THEME_LABELS[theme],
+          description: details.length ? details.join(" · ") : null,
+          address,
+          lat,
+          lng,
+          openingHours: properties.opening_hours ?? null,
+          priceLevel: null,
+          rating: null,
+          ratingCount: null,
+          source: "osm",
+          sourceName: "OpenStreetMap",
+          sourceUrl: safeUrl(
+            `https://www.openstreetmap.org/${type}/${properties.osm_id ?? ""}`,
+          ),
+          externalUrl: safeUrl(properties.website ?? null),
+        };
+      })
+      .filter((place) =>
+        geo === null || place.lat === null || place.lng === null ||
+        coordinatesDistanceMeters(
+            place.lat,
+            place.lng,
+            geo.latitude,
+            geo.longitude,
+          ) <= 5000
+      )
+      .slice(0, limit);
+    return {
+      places,
+      diagnostic: {
+        provider: "photon",
+        status: places.length ? "ok" : "empty",
+        count: places.length,
+        message: places.length ? null : "Aucun résultat OpenStreetMap/Photon.",
+      },
+    };
+  } catch (error) {
+    return {
+      places: [],
+      diagnostic: {
+        provider: "photon",
         status: "error",
         count: 0,
         message: publicError(error),
@@ -577,10 +690,22 @@ export async function searchPlacesWithDiagnostics(
     searchGoogle(trip, theme, geo, resultLimit),
     searchNominatim(trip, theme, geo, resultLimit),
   ]);
-  const merged = mergePlaces([...google.places, ...nominatim.places]);
+  const needsPhoton = nominatim.diagnostic.status === "error" ||
+    (google.places.length === 0 && nominatim.places.length === 0);
+  const photon = needsPhoton
+    ? await searchPhoton(trip, theme, geo, resultLimit)
+    : null;
+  const osmPlaces = nominatim.places.length
+    ? nominatim.places
+    : photon?.places ?? [];
+  const merged = mergePlaces([...google.places, ...osmPlaces]);
   return {
     places: selectPlaces(merged, resultLimit),
-    diagnostics: [google.diagnostic, nominatim.diagnostic],
+    diagnostics: [
+      google.diagnostic,
+      nominatim.diagnostic,
+      ...(photon ? [photon.diagnostic] : []),
+    ],
   };
 }
 

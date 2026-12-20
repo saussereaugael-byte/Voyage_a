@@ -43,6 +43,8 @@ Deno.test("searchPlaces combine Google Places et Nominatim sans exposer la clé"
   const originalKey = Deno.env.get("GOOGLE_PLACES_API_KEY");
   const originalPublicKey = Deno.env.get("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY");
   let googleKey: string | null = null;
+  let googlePayload: Record<string, unknown> = {};
+  let googleFieldMask: string | null = null;
   let nominatimUrl = "";
   Deno.env.set("GOOGLE_PLACES_API_KEY", "test-secret");
   Deno.env.delete("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY");
@@ -61,6 +63,8 @@ Deno.test("searchPlaces combine Google Places et Nominatim sans exposer la clé"
     }
     if (url.includes("places.googleapis.com")) {
       googleKey = new Headers(init?.headers).get("X-Goog-Api-Key");
+      googleFieldMask = new Headers(init?.headers).get("X-Goog-FieldMask");
+      googlePayload = JSON.parse(String(init?.body)) as Record<string, unknown>;
       return Promise.resolve(
         new Response(JSON.stringify({
           places: [{
@@ -108,6 +112,11 @@ Deno.test("searchPlaces combine Google Places et Nominatim sans exposer la clé"
     assertEquals(places[0].rating, 4.8);
     assertEquals(places[0].openingHours, "Mo-Fr 09:00-18:00");
     assertEquals(googleKey, "test-secret");
+    assertEquals(Object.keys(googlePayload), ["textQuery"]);
+    assertEquals(
+      googleFieldMask,
+      "places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri",
+    );
     assert(
       decodeURIComponent(nominatimUrl).includes(
         "restaurant near Le Marais, Paris",
@@ -133,7 +142,7 @@ Deno.test("searchPlaces combine Google Places et Nominatim sans exposer la clé"
   }
 });
 
-Deno.test("searchPlaces documente une clé Google absente et une erreur Nominatim", async () => {
+Deno.test("searchPlaces bascule sur Photon quand Nominatim refuse l'accès", async () => {
   const originalFetch = globalThis.fetch;
   const originalKey = Deno.env.get("GOOGLE_PLACES_API_KEY");
   const originalPublicKey = Deno.env.get("EXPO_PUBLIC_GOOGLE_PLACES_API_KEY");
@@ -150,18 +159,44 @@ Deno.test("searchPlaces documente une clé Google absente et une erreur Nominati
       );
     }
     if (url.includes("nominatim.openstreetmap.org")) {
-      return Promise.resolve(new Response("service busy", { status: 502 }));
+      return Promise.resolve(new Response("Access denied", { status: 403 }));
+    }
+    if (url.includes("photon.komoot.io")) {
+      return Promise.resolve(
+        new Response(JSON.stringify({
+          features: [{
+            properties: {
+              osm_type: "N",
+              osm_id: 42,
+              osm_key: "amenity",
+              osm_value: "restaurant",
+              name: "Café Photon",
+              housenumber: "1",
+              street: "Rue du Test",
+              city: "Paris",
+              country: "France",
+              opening_hours: "Mo-Fr 09:00-18:00",
+            },
+            geometry: { coordinates: [2.3523, 48.8567] },
+          }],
+        })),
+      );
     }
     return Promise.reject(new Error(`Unexpected URL: ${url}`));
   };
 
   try {
     const result = await searchPlacesWithDiagnostics(trip, "gastronomie", 8);
-    assertEquals(result.places, []);
-    assertEquals(result.diagnostics[0].status, "not_configured");
-    assertEquals(result.diagnostics[1].status, "error");
-    assert(result.diagnostics[1].message?.includes("HTTP 502"));
-    assert(result.diagnostics[1].message?.includes("service busy"));
+    assertEquals(result.places.length, 1);
+    assertEquals(result.places[0].name, "Café Photon");
+    assert(result.places[0].address?.includes("Rue du Test"));
+    assertEquals(result.diagnostics.map((diagnostic) => diagnostic.status), [
+      "not_configured",
+      "error",
+      "ok",
+    ]);
+    assertEquals(result.diagnostics[2].provider, "photon");
+    assert(result.diagnostics[1].message?.includes("HTTP 403"));
   } finally {
     globalThis.fetch = originalFetch;
     restoreKey("GOOGLE_PLACES_API_KEY", originalKey);
@@ -194,6 +229,9 @@ Deno.test("searchPlaces masque une clé présente dans une erreur Google", async
     }
     if (url.includes("nominatim.openstreetmap.org")) {
       return Promise.resolve(new Response(JSON.stringify([])));
+    }
+    if (url.includes("photon.komoot.io")) {
+      return Promise.resolve(new Response(JSON.stringify({ features: [] })));
     }
     return Promise.reject(new Error(`Unexpected URL: ${url}`));
   };

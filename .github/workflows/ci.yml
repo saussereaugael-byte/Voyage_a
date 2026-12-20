@@ -54,7 +54,7 @@ jobs:
       - name: Check formatting
         run: deno fmt --check supabase/functions
       - name: Typecheck functions and tests
-        run: deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/_shared/planning_test.ts supabase/functions/_shared/places_test.ts supabase/functions/_shared/schema_test.ts
+        run: deno check supabase/functions/chat/index.ts supabase/functions/suggestions/index.ts supabase/functions/_shared/planning_test.ts supabase/functions/_shared/places_test.ts supabase/functions/_shared/schema_test.ts supabase/functions/_shared/chatIntents_test.ts
       - name: Run unit tests
         run: deno test --allow-env --allow-read supabase/functions/_shared/
       - name: Lint functions
