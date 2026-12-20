@@ -23,6 +23,7 @@ export interface TripPlaceContext {
 
 export interface SuggestionInput {
   trip_id: string;
+  excursion_id?: string | null;
   place_id: string | null;
   dedupe_key: string;
   theme: SuggestionTheme;
@@ -538,10 +539,12 @@ export function placeToSuggestion(
   place: Place,
   trip: TripPlaceContext,
   theme: SuggestionTheme,
+  excursionId: string | null = null,
 ): SuggestionInput {
   const placeLocality = tripAreaName(trip);
   return {
     trip_id: trip.id,
+    excursion_id: excursionId,
     place_id: place.id,
     dedupe_key: place.id,
     theme,
@@ -578,6 +581,7 @@ export async function saveSuggestions(
     .upsert(
       suggestions.map((suggestion) => ({
         ...suggestion,
+        excursion_id: suggestion.excursion_id ?? null,
         updated_at: new Date().toISOString(),
       })),
       { onConflict: "trip_id,dedupe_key" },

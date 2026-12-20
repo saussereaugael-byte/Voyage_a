@@ -121,6 +121,16 @@ Deno.test("searchPlaces utilise uniquement Google Texte avec un payload minimal"
     const suggestion = placeToSuggestion(result.places[0], trip, "gastronomie");
     assertEquals(suggestion.price_level, "€€");
     assertEquals(suggestion.rating_count, 125);
+    assertEquals(suggestion.excursion_id, null);
+    assertEquals(
+      placeToSuggestion(
+        result.places[0],
+        trip,
+        "gastronomie",
+        "excursion-burano",
+      ).excursion_id,
+      "excursion-burano",
+    );
   } finally {
     globalThis.fetch = originalFetch;
     restoreKey("GOOGLE_PLACES_API_KEY", originalKey);

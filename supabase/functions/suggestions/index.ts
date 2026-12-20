@@ -140,6 +140,29 @@ serve(async (req) => {
       .single();
     if (tripError || !trip) return json({ error: "trip_not_found" }, 404);
 
+    const excursionId = typeof body.excursion_id === "string"
+      ? body.excursion_id
+      : null;
+    let searchTrip = trip;
+    let selectedExcursionId: string | null = null;
+    if (excursionId) {
+      const { data: excursion, error: excursionError } = await supabase
+        .from("excursions")
+        .select("id, destination, neighborhood")
+        .eq("id", excursionId)
+        .eq("trip_id", tripId)
+        .single();
+      if (excursionError || !excursion) {
+        return json({ error: "excursion_not_found" }, 404);
+      }
+      selectedExcursionId = excursion.id;
+      searchTrip = {
+        ...trip,
+        excursion_destination: excursion.destination,
+        excursion_neighborhood: excursion.neighborhood,
+      };
+    }
+
     const [{ data: travelers }, { data: dayThemes }] = await Promise.all([
       supabase.from("travelers").select("kind, age, walks").eq(
         "trip_id",
@@ -150,12 +173,12 @@ serve(async (req) => {
         tripId,
       ),
     ]);
-    const result = await searchPlacesWithDiagnostics(trip, theme, 8);
+    const result = await searchPlacesWithDiagnostics(searchTrip, theme, 8);
     const draft = result.places.map((place) =>
-      placeToSuggestion(place, trip, theme)
+      placeToSuggestion(place, searchTrip, theme, selectedExcursionId)
     );
     const documented = await documentWithAI(
-      trip,
+      searchTrip,
       travelers ?? [],
       dayThemes ?? [],
       draft,
@@ -170,7 +193,7 @@ serve(async (req) => {
       diagnostics: result.diagnostics,
       message: suggestions.length
         ? `${suggestions.length} suggestion(s) documentée(s) pour ${
-          tripLocality(trip)
+          tripLocality(searchTrip)
         }.`
         : "Aucun lieu nommé trouvé. Élargis la recherche ou réessaie plus tard.",
     });

@@ -4,16 +4,16 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import SuggestionCard from '../../../components/SuggestionCard';
+import ExcursionPicker from '../../../components/ExcursionPicker';
 import { searchAndSaveDeviceSuggestions } from '../../../lib/deviceSuggestions';
 import { functionErrorMessage } from '../../../lib/functionError';
 import { THEMES, tripDays } from '../../../lib/planner';
 import { supabase } from '../../../lib/supabase';
-import type { Suggestion, SuggestionTheme, Trip } from '../../../lib/types';
+import type { Excursion, Suggestion, SuggestionTheme, Trip } from '../../../lib/types';
 
 type StatusFilter = 'decouvertes' | 'enregistrees' | 'ajoutees' | 'masquees';
 type ThemeFilter = SuggestionTheme | 'tous';
@@ -47,8 +47,8 @@ export default function SuggestionsScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<ProviderDiagnostic[]>([]);
-  const [excursionDestination, setExcursionDestination] = useState('');
-  const [excursionNeighborhood, setExcursionNeighborhood] = useState('');
+  const [excursions, setExcursions] = useState<Excursion[]>([]);
+  const [selectedExcursionId, setSelectedExcursionId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data: tripData, error: tripError } = await supabase
@@ -64,8 +64,20 @@ export default function SuggestionsScreen() {
     if (tripData) {
       setTrip(tripData as Trip);
       setDays(tripDays(tripData as Trip));
-      setExcursionDestination(tripData.excursion_destination ?? '');
-      setExcursionNeighborhood(tripData.excursion_neighborhood ?? '');
+      const { data: excursionData } = await supabase
+        .from('excursions')
+        .select('*')
+        .eq('trip_id', id)
+        .order('created_at');
+      if (excursionData) {
+        const rows = excursionData as Excursion[];
+        setExcursions(rows);
+        setSelectedExcursionId((current) =>
+          current && rows.some((excursion) => excursion.id === current)
+            ? current
+            : rows[0]?.id ?? null
+        );
+      }
     }
     const { data, error: suggestionsError } = await supabase
       .from('suggestions')
@@ -84,28 +96,32 @@ export default function SuggestionsScreen() {
     load();
   }, [load]));
 
-  const saveExcursionLocation = async (announce = true) => {
-    const destination = excursionDestination.trim() || null;
-    const neighborhood = excursionNeighborhood.trim() || null;
-    const { error } = await supabase.from('trips').update({
-      excursion_destination: destination,
-      excursion_neighborhood: neighborhood,
-      updated_at: new Date().toISOString(),
-    }).eq('id', id);
+  const createExcursion = async (input: { title: string; destination: string; neighborhood: string | null }) => {
+    const { data, error } = await supabase.from('excursions').insert({
+      trip_id: id,
+      title: input.title,
+      destination: input.destination,
+      neighborhood: input.neighborhood,
+    }).select('*').single();
     if (error) {
       setError(error.message);
       return false;
     }
-    setTrip((current) => current ? {
-      ...current,
-      excursion_destination: destination,
-      excursion_neighborhood: neighborhood,
-    } : current);
-    if (announce) {
-      setMessage('Zone d’excursion enregistrée. Elle sera utilisée pour les prochaines recherches.');
+    if (data) {
+      const created = data as Excursion;
+      setExcursions((current) => [...current, created]);
+      setSelectedExcursionId(created.id);
     }
     return true;
   };
+
+  const selectedExcursion = excursions.find((excursion) => excursion.id === selectedExcursionId) ?? null;
+  const searchLocality = selectedExcursion
+    ? [selectedExcursion.neighborhood, selectedExcursion.destination].filter(Boolean).join(', ')
+    : [
+      trip?.excursion_neighborhood ?? trip?.neighborhood,
+      trip?.excursion_destination ?? trip?.destination,
+    ].filter(Boolean).join(', ');
 
   const search = async () => {
     setSearching(true);
@@ -114,12 +130,11 @@ export default function SuggestionsScreen() {
     setDiagnostics([]);
     const theme = themeFilter === 'tous' ? 'visite' : themeFilter;
     try {
-      if (!await saveExcursionLocation(false)) return;
       let serverData: { suggestions?: Suggestion[]; diagnostics?: ProviderDiagnostic[]; message?: string } | null = null;
       let serverFailed = false;
       try {
         const { data, error } = await supabase.functions.invoke('suggestions', {
-          body: { trip_id: id, theme },
+          body: { trip_id: id, theme, excursion_id: selectedExcursion?.id ?? null },
         });
         serverData = data;
         serverFailed = Boolean(error);
@@ -134,7 +149,7 @@ export default function SuggestionsScreen() {
         return;
       }
       if (!trip) throw new Error('Voyage introuvable pour lancer la recherche depuis votre appareil.');
-      const result = await searchAndSaveDeviceSuggestions(supabase, trip, theme);
+      const result = await searchAndSaveDeviceSuggestions(supabase, trip, theme, 6, selectedExcursion);
       setDiagnostics([
         ...(serverData?.diagnostics ?? []),
         {
@@ -169,7 +184,7 @@ export default function SuggestionsScreen() {
       <View style={{ gap: 5 }}>
         <Text style={{ fontSize: 23, fontWeight: '800', color: '#111' }}>Suggestions — {trip?.destination ?? 'Voyage'}</Text>
         <Text style={{ color: '#68707a', lineHeight: 19 }}>
-          Des lieux nommés et documentés près de {trip?.neighborhood ?? 'votre destination'}, à enregistrer ou à ajouter à votre programme.
+          Des lieux nommés et documentés près de {searchLocality || 'votre destination'}, à enregistrer ou à ajouter à votre programme.
         </Text>
       </View>
 
@@ -181,35 +196,12 @@ export default function SuggestionsScreen() {
         <Text style={{ color: '#2f5fd0', fontWeight: '600', textAlign: 'center' }}>💬 Demander une idée à l’assistant</Text>
       </Pressable>
 
-      <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 13, gap: 10, borderWidth: 1, borderColor: '#e5e7eb' }}>
-        <Text style={{ fontWeight: '700' }}>🧭 Zone d’excursion</Text>
-        <Text style={{ color: '#68707a', fontSize: 12, lineHeight: 17 }}>
-          Choisis une autre ville ou un autre quartier pour les suggestions. Laisse les champs vides pour utiliser la zone du séjour.
-        </Text>
-        <Text style={{ color: '#777', fontSize: 12 }}>
-          Séjour : {[trip?.neighborhood, trip?.destination].filter(Boolean).join(', ')}
-        </Text>
-        <TextInput
-          value={excursionDestination}
-          onChangeText={setExcursionDestination}
-          placeholder="Ville d’excursion (ex. Burano, Italie)"
-          style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 10 }}
-        />
-        <TextInput
-          value={excursionNeighborhood}
-          onChangeText={setExcursionNeighborhood}
-          placeholder="Quartier d’excursion (optionnel)"
-          style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 10 }}
-        />
-        <Pressable
-          accessibilityRole="button"
-          disabled={searching}
-          onPress={() => saveExcursionLocation()}
-          style={{ backgroundColor: '#6c4cc4', borderRadius: 8, padding: 10, opacity: searching ? 0.6 : 1 }}
-        >
-          <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>Enregistrer la zone</Text>
-        </Pressable>
-      </View>
+      <ExcursionPicker
+        excursions={excursions}
+        selectedId={selectedExcursionId}
+        onSelect={setSelectedExcursionId}
+        onCreate={createExcursion}
+      />
 
       <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 13, gap: 10, borderWidth: 1, borderColor: '#e5e7eb' }}>
         <Text style={{ fontWeight: '700' }}>Rechercher par thème</Text>

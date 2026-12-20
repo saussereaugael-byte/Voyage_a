@@ -50,6 +50,19 @@ create table if not exists public.trips (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.excursions (
+  id uuid primary key default gen_random_uuid(),
+  trip_id uuid not null references public.trips (id) on delete cascade,
+  title text not null,
+  destination text not null,
+  neighborhood text,
+  day_index integer,
+  start_time time,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.travelers (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references public.trips (id) on delete cascade,
@@ -148,6 +161,23 @@ create table if not exists public.chat_messages (
 );
 
 alter table public.chat_messages add column if not exists actions jsonb not null default '[]'::jsonb;
+alter table public.suggestions add column if not exists excursion_id uuid references public.excursions (id) on delete set null;
+alter table public.planning_items add column if not exists excursion_id uuid references public.excursions (id) on delete set null;
+create index if not exists excursions_trip_idx on public.excursions (trip_id, created_at);
+create index if not exists suggestions_excursion_idx on public.suggestions (excursion_id);
+create index if not exists planning_items_excursion_idx on public.planning_items (excursion_id);
+
+insert into public.excursions (trip_id, title, destination, neighborhood)
+select
+  t.id,
+  'Zone principale',
+  coalesce(t.excursion_destination, t.destination),
+  t.excursion_neighborhood
+from public.trips t
+where (t.excursion_destination is not null or t.excursion_neighborhood is not null)
+  and not exists (
+    select 1 from public.excursions e where e.trip_id = t.id
+  );
 
 -- Valeur par défaut user_id = utilisateur connecté (bases existantes)
 alter table public.trips alter column user_id set default auth.uid();
@@ -183,6 +213,7 @@ on conflict (id) do nothing;
 -- Row Level Security : chaque utilisateur ne voit que ses données
 alter table public.profiles enable row level security;
 alter table public.trips enable row level security;
+alter table public.excursions enable row level security;
 alter table public.travelers enable row level security;
 alter table public.themes enable row level security;
 alter table public.day_themes enable row level security;
@@ -198,6 +229,11 @@ create policy "profiles: self" on public.profiles
 drop policy if exists "trips: owner" on public.trips;
 create policy "trips: owner" on public.trips
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "excursions: via trip" on public.excursions;
+create policy "excursions: via trip" on public.excursions
+  for all using (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()))
+  with check (exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 
 drop policy if exists "travelers: via trip" on public.travelers;
 create policy "travelers: via trip" on public.travelers
@@ -356,10 +392,11 @@ begin
   ) returning id into v_activity_id;
 
   insert into public.planning_items (
-    trip_id, activity_id, day_index, theme, start_time, duration_min, title, notes
+    trip_id, activity_id, excursion_id, day_index, theme, start_time, duration_min, title, notes
   ) values (
     suggestion.trip_id,
     v_activity_id,
+    suggestion.excursion_id,
     p_day_index,
     suggestion.theme,
     p_start_time,
