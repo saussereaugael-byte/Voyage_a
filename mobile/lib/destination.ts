@@ -129,7 +129,7 @@ const EURO_ALIASES = [
 ];
 
 const DESTINATION_RULES: { aliases: string[]; profile: DestinationProfile }[] = [
-  { aliases: ['venise', 'venice', 'venezia'], profile: VENICE_PROFILE },
+  { aliases: ['venise', 'venice', 'venezia', 'burano', 'murano', 'torcello', 'giudecca', 'san marco', 'rialto', 'cannaregio'], profile: VENICE_PROFILE },
   { aliases: ['kirghizistan', 'kyrgyzstan', 'kirghiz', 'kyrgyz', 'bishkek', 'bichkek', 'osh', 'jalal-abad', 'karakol'], profile: KYRGYZ_PROFILE },
   { aliases: ['tokyo', 'kyoto', 'osaka', 'japon', 'japan', 'hiroshima', 'nara', 'sapporo', 'fukuoka', 'yokohama'], profile: JAPAN_PROFILE },
   { aliases: ['londres', 'london', 'royaume-uni', 'uk', 'angleterre', 'ecosse', 'pays de galles'], profile: UK_PROFILE },
@@ -167,8 +167,12 @@ export function getAirportTransfer(
   neighborhood: string | null | undefined,
   airportCode: string | null | undefined,
 ): AirportTransferProfile | null {
+  const normalizedDestination = normalizeDestination(destination);
+  if (!['venise', 'venice', 'venezia'].some((alias) => containsAlias(normalizedDestination, alias))) {
+    return null;
+  }
   const profile = getDestinationProfile(destination);
-  if (profile.id !== 'venice' || !profile.airportTransfer) return null;
+  if (!profile.airportTransfer) return null;
   if (!containsAlias(normalizeDestination(neighborhood), 'cannaregio')) return null;
   if (normalizeDestination(airportCode) !== 'vce') return null;
   return profile.airportTransfer;

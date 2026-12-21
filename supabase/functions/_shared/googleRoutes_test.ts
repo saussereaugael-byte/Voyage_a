@@ -5,6 +5,7 @@ import {
 import {
   buildGoogleRoutesRequest,
   googleRoutesErrorMessage,
+  googleRoutesFieldMask,
   parseDurationSeconds,
   parseGoogleTransitRoute,
   parseRouteLocation,
@@ -23,6 +24,28 @@ Deno.test("construit une requête Routes TRANSIT avec des adresses", () => {
   assertEquals(request.travelMode, "TRANSIT");
   assertEquals(request.departureTime, "2026-12-25T09:30:00.000Z");
   assertEquals(request.computeAlternativeRoutes, false);
+});
+
+Deno.test("accepte les modes marche et voiture avec un field mask adapté", () => {
+  for (const travelMode of ["WALK", "DRIVE"] as const) {
+    const request = buildGoogleRoutesRequest({
+      origin: "Cannaregio, Venise",
+      destination: "Burano",
+      travelMode,
+    });
+    assert(request);
+    assertEquals(request.travelMode, travelMode);
+    assert(!googleRoutesFieldMask(travelMode).includes("transitDetails"));
+  }
+  assert(googleRoutesFieldMask("TRANSIT").includes("transitDetails"));
+  assertEquals(
+    buildGoogleRoutesRequest({
+      origin: "A",
+      destination: "B",
+      travelMode: "BICYCLE",
+    }),
+    null,
+  );
 });
 
 Deno.test("accepte des coordonnées et refuse les entrées invalides", () => {
@@ -59,6 +82,7 @@ Deno.test("normalise la durée, les lignes de transport et le tarif fourni", () 
               name: "Vaporetto",
               nameShort: "1",
               agencies: [{ name: "ACTV" }],
+              vehicle: { type: "FERRY" },
             },
           },
         }],
@@ -70,8 +94,20 @@ Deno.test("normalise la durée, les lignes de transport et le tarif fourni", () 
   assertEquals(route.distanceMeters, 12345);
   assertEquals(route.summary, "Vaporetto puis marche");
   assertEquals(route.transitLines, ["Vaporetto", "1", "ACTV"]);
+  assertEquals(route.vehicleTypes, ["FERRY"]);
+  assertEquals(route.travelMode, "TRANSIT");
   assertEquals(route.fare, { amount: 18.5, currencyCode: "EUR" });
   assertEquals(route.fareStatus, "google_estimated");
+});
+
+Deno.test("conserve le mode demande dans la réponse normalisée", () => {
+  const route = parseGoogleTransitRoute({
+    routes: [{ duration: "600s", distanceMeters: 1000 }],
+  }, "DRIVE");
+  assert(route);
+  assertEquals(route.travelMode, "DRIVE");
+  assertEquals(route.durationMinutes, 10);
+  assertEquals(route.vehicleTypes, []);
 });
 
 Deno.test("refuse une réponse sans itinéraire exploitable", () => {

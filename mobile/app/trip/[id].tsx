@@ -22,6 +22,7 @@ import {
 } from '../../lib/destination';
 import {
   fetchTransitRoute,
+  formatRouteDistance,
   getAirportRouteInput,
   routeDepartureTime,
   type TransitRouteResult,
@@ -50,11 +51,6 @@ function addMinutes(iso: string, min: number) {
 
 function routeDuration(result: TransitRouteResult | null): number | null {
   return result?.status === 'ok' ? result.route.durationMinutes : null;
-}
-
-function formatDistance(distanceMeters: number | null): string | null {
-  if (distanceMeters === null) return null;
-  return `${(distanceMeters / 1000).toFixed(1).replace('.', ',')} km`;
 }
 
 export default function TripDetailScreen() {
@@ -238,7 +234,7 @@ export default function TripDetailScreen() {
         </Text>
         <Text>Durée : {formatRouteDuration(arrivalDuration)}</Text>
         {arrivalRoute?.status === 'ok' && arrivalRoute.route.distanceMeters !== null ? (
-          <Text>Distance : {formatDistance(arrivalRoute.route.distanceMeters)}</Text>
+          <Text>Distance : {formatRouteDistance(arrivalRoute.route.distanceMeters)}</Text>
         ) : null}
         {arrivalRoute?.status === 'ok' && arrivalRoute.route.summary ? (
           <Text style={{ color: '#555', fontSize: 12 }}>Itinéraire : {arrivalRoute.route.summary}</Text>
@@ -274,7 +270,7 @@ export default function TripDetailScreen() {
         </Text>
         <Text>Durée : {formatRouteDuration(departureDuration)}</Text>
         {departureRoute?.status === 'ok' && departureRoute.route.distanceMeters !== null ? (
-          <Text>Distance : {formatDistance(departureRoute.route.distanceMeters)}</Text>
+          <Text>Distance : {formatRouteDistance(departureRoute.route.distanceMeters)}</Text>
         ) : null}
         {departureRoute?.status === 'ok' && departureRoute.route.summary ? (
           <Text style={{ color: '#555', fontSize: 12 }}>Itinéraire : {departureRoute.route.summary}</Text>

@@ -1,3 +1,5 @@
+export type GoogleTravelMode = "DRIVE" | "WALK" | "TRANSIT";
+
 export interface GoogleRouteLocation {
   address?: string;
   location?: {
@@ -11,7 +13,7 @@ export interface GoogleRouteLocation {
 export interface GoogleRoutesRequest {
   origin: GoogleRouteLocation;
   destination: GoogleRouteLocation;
-  travelMode: "TRANSIT";
+  travelMode: GoogleTravelMode;
   computeAlternativeRoutes: false;
   languageCode: string;
   units: string;
@@ -28,12 +30,23 @@ export interface NormalizedTransitRoute {
   distanceMeters: number | null;
   summary: string | null;
   transitLines: string[];
+  vehicleTypes: string[];
+  travelMode: GoogleTravelMode;
   fare: TransitFare | null;
   fareStatus: "google_estimated" | "operator_required";
 }
 
 export const GOOGLE_ROUTES_FIELD_MASK =
   "routes.duration,routes.distanceMeters,routes.description,routes.legs.steps.transitDetails,routes.travelAdvisory.transitFare";
+
+const GOOGLE_ROUTES_BASE_FIELD_MASK =
+  "routes.duration,routes.distanceMeters,routes.description";
+
+export function googleRoutesFieldMask(mode: GoogleTravelMode): string {
+  return mode === "TRANSIT"
+    ? GOOGLE_ROUTES_FIELD_MASK
+    : GOOGLE_ROUTES_BASE_FIELD_MASK;
+}
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -75,6 +88,14 @@ export function buildGoogleRoutesRequest(
   const origin = parseRouteLocation(input.origin);
   const destination = parseRouteLocation(input.destination);
   if (!origin || !destination) return null;
+  const rawTravelMode = input.travelMode ?? input.travel_mode ?? "TRANSIT";
+  if (
+    typeof rawTravelMode !== "string" ||
+    !["DRIVE", "WALK", "TRANSIT"].includes(rawTravelMode)
+  ) {
+    return null;
+  }
+  const travelMode = rawTravelMode as GoogleTravelMode;
   const rawDeparture = input.departureTime ?? input.departure_time;
   let departureTime: string | undefined;
   if (
@@ -88,7 +109,7 @@ export function buildGoogleRoutesRequest(
   return {
     origin,
     destination,
-    travelMode: "TRANSIT",
+    travelMode,
     computeAlternativeRoutes: false,
     languageCode: "fr",
     units: "METRIC",
@@ -107,10 +128,16 @@ export function parseDurationSeconds(value: unknown): number | null {
   return Number.isFinite(seconds) ? seconds : null;
 }
 
-function transitLines(value: unknown): string[] {
+interface ParsedTransitDetails {
+  lines: string[];
+  vehicleTypes: string[];
+}
+
+function parseTransitDetails(value: unknown): ParsedTransitDetails {
   const root = record(value);
   const legs = Array.isArray(root?.legs) ? root.legs : [];
   const lines = new Set<string>();
+  const vehicleTypes = new Set<string>();
   for (const rawLeg of legs) {
     const leg = record(rawLeg);
     const steps = Array.isArray(leg?.steps) ? leg.steps : [];
@@ -131,9 +158,12 @@ function transitLines(value: unknown): string[] {
         const name = cleanString(candidate, 160);
         if (name) lines.add(name);
       }
+      const vehicle = record(line.vehicle);
+      const vehicleType = cleanString(vehicle?.type, 80);
+      if (vehicleType) vehicleTypes.add(vehicleType);
     }
   }
-  return [...lines];
+  return { lines: [...lines], vehicleTypes: [...vehicleTypes] };
 }
 
 export function parseTransitFare(value: unknown): TransitFare | null {
@@ -160,6 +190,7 @@ export function parseTransitFare(value: unknown): TransitFare | null {
 
 export function parseGoogleTransitRoute(
   value: unknown,
+  travelMode: GoogleTravelMode = "TRANSIT",
 ): NormalizedTransitRoute | null {
   const payload = record(value);
   const routes = Array.isArray(payload?.routes) ? payload.routes : [];
@@ -171,7 +202,8 @@ export function parseGoogleTransitRoute(
       Number.isFinite(route.distanceMeters) && route.distanceMeters >= 0
     ? route.distanceMeters
     : null;
-  const lines = transitLines(route);
+  const details = parseTransitDetails(route);
+  const lines = details.lines;
   const description = cleanString(route.description, 300);
   const advisory = record(route.travelAdvisory) ??
     record(route.travel_advisory);
@@ -181,6 +213,8 @@ export function parseGoogleTransitRoute(
     distanceMeters: distance,
     summary: description ?? (lines.length > 0 ? lines.join(" · ") : null),
     transitLines: lines,
+    vehicleTypes: details.vehicleTypes,
+    travelMode,
     fare,
     fareStatus: fare ? "google_estimated" : "operator_required",
   };
