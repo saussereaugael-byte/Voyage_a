@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -24,6 +25,7 @@ import {
   fetchTransitRoute,
   formatRouteDistance,
   getAirportRouteInput,
+  getResidencePoint,
   routeDepartureTime,
   type TransitRouteResult,
 } from '../../lib/routes';
@@ -62,13 +64,21 @@ export default function TripDetailScreen() {
   const [arrivalRoute, setArrivalRoute] = useState<TransitRouteResult | null>(null);
   const [departureRoute, setDepartureRoute] = useState<TransitRouteResult | null>(null);
   const [routesLoading, setRoutesLoading] = useState(false);
+  const [residenceAddress, setResidenceAddress] = useState('');
+  const [addressBusy, setAddressBusy] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const [addressSaved, setAddressSaved] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setArrivalRoute(null);
     setDepartureRoute(null);
     const { data } = await supabase.from('trips').select('*').eq('id', id).single();
-    if (data) setTrip(data as Trip);
+    if (data) {
+      const loadedTrip = data as Trip;
+      setTrip(loadedTrip);
+      setResidenceAddress(loadedTrip.residence_address ?? '');
+    }
     const { data: t } = await supabase.from('travelers').select('*').eq('trip_id', id);
     if (t) setTravelers(t as Traveler[]);
     setLoading(false);
@@ -106,6 +116,34 @@ export default function TripDetailScreen() {
     ]);
   };
 
+  const saveResidenceAddress = async () => {
+    if (!trip) return;
+    const value = residenceAddress.trim();
+    if (value.length > 500) {
+      setAddressError('L’adresse ne doit pas dépasser 500 caractères.');
+      return;
+    }
+    setAddressBusy(true);
+    setAddressError(null);
+    setAddressSaved(false);
+    try {
+      const { error } = await supabase
+        .from('trips')
+        .update({ residence_address: value || null })
+        .eq('id', id);
+      if (error) {
+        setAddressError(error.message);
+      } else {
+        setTrip((current) => current ? { ...current, residence_address: value || null } : current);
+        setAddressSaved(true);
+      }
+    } catch {
+      setAddressError('Impossible d’enregistrer l’adresse. Vérifie ta connexion et réessaye.');
+    } finally {
+      setAddressBusy(false);
+    }
+  };
+
   const calculateAirportRoutes = async () => {
     if (!trip) return;
     const input = getAirportRouteInput(trip);
@@ -140,6 +178,7 @@ export default function TripDetailScreen() {
   const kids = travelers.filter((t) => t.kind === 'child');
   const hasStroller = kids.some((k) => k.walks === false);
   const destinationProfile = getDestinationProfile(trip.destination);
+  const residencePoint = getResidencePoint(trip) || trip.destination;
   const airportTransfer = getAirportTransfer(
     trip.destination,
     trip.neighborhood,
@@ -179,11 +218,51 @@ export default function TripDetailScreen() {
           <Text style={{ color: '#8a6d1a', fontSize: 12 }}>Horaires saisis manuellement (estimés)</Text>
         ) : null}
         <Text style={{ color: '#555' }}>🏨 Quartier : {trip.neighborhood ?? '—'}</Text>
+        <Text style={{ color: '#555' }}>📍 Logement : {trip.residence_address ?? 'adresse à préciser'}</Text>
         <Text style={{ color: '#555' }}>💱 Devise : {formatCurrencyLabel(trip.destination)}</Text>
         <Text style={{ color: '#555' }}>
           👥 {travelers.filter((t) => t.kind === 'adult').length} adulte(s)
           {kids.length ? ` · ${kids.length} enfant(s) (${kids.map((k) => `${k.age} ans${k.walks === false ? ', poussette' : ''}`).join(', ')})` : ''}
         </Text>
+      </View>
+
+      <View style={card}>
+        <Text style={cardTitle}>📍 Adresse exacte du logement</Text>
+        <Text style={{ color: '#777', fontSize: 12, lineHeight: 17 }}>
+          Elle sert d’origine prioritaire aux trajets. Laisse le champ vide pour utiliser le quartier puis la ville.
+        </Text>
+        <TextInput
+          value={residenceAddress}
+          onChangeText={(value) => {
+            setResidenceAddress(value);
+            setAddressSaved(false);
+            setAddressError(null);
+          }}
+          placeholder="N°, rue, code postal, ville, pays"
+          multiline
+          maxLength={500}
+          autoCapitalize="words"
+          style={{
+            borderWidth: 1,
+            borderColor: '#ddd',
+            borderRadius: 8,
+            padding: 12,
+            minHeight: 72,
+            textAlignVertical: 'top',
+          }}
+        />
+        <Pressable
+          accessibilityRole="button"
+          disabled={addressBusy}
+          onPress={saveResidenceAddress}
+          style={{ backgroundColor: '#111', borderRadius: 9, padding: 11, opacity: addressBusy ? 0.6 : 1 }}
+        >
+          {addressBusy ? <ActivityIndicator color="#fff" /> : (
+            <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>Enregistrer l’adresse</Text>
+          )}
+        </Pressable>
+        {addressSaved ? <Text style={{ color: '#1c7c3d', fontSize: 12 }}>Adresse enregistrée.</Text> : null}
+        {addressError ? <Text selectable style={{ color: '#c0392b', fontSize: 12 }}>{addressError}</Text> : null}
       </View>
 
       {forecast ? (
@@ -230,7 +309,7 @@ export default function TripDetailScreen() {
           Départ de l'aéroport conseillé : {departAeroportisse ? fmt(departAeroportisse.toISOString()) : 'à déterminer après calcul du trajet'}
         </Text>
         <Text>
-          Mode : {airportTransfer?.mode ?? destinationProfile.publicTransportMode} vers {trip.neighborhood ?? trip.destination}
+          Mode : {airportTransfer?.mode ?? destinationProfile.publicTransportMode} vers {residencePoint}
         </Text>
         <Text>Durée : {formatRouteDuration(arrivalDuration)}</Text>
         {arrivalRoute?.status === 'ok' && arrivalRoute.route.distanceMeters !== null ? (

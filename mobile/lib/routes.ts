@@ -4,6 +4,7 @@ import {
   type AirportTransferProfile,
 } from './destination';
 import type { Trip } from './types';
+import { getResidencePoint } from './routeInputs';
 
 export {
   getExcursionDepartureTime,
@@ -92,24 +93,29 @@ export function parseTransitRoute(value: unknown): TransitRoute | null {
 }
 
 export function getAirportRouteInput(
-  trip: Pick<Trip, 'destination' | 'neighborhood' | 'airport_code'>,
+  trip: Pick<
+    Trip,
+    'destination' | 'neighborhood' | 'residence_address' | 'airport_code'
+  >,
 ): AirportRouteInput {
   const transfer = getAirportTransfer(
     trip.destination,
     trip.neighborhood,
     trip.airport_code,
   );
+  const residence = getResidencePoint(trip);
   if (transfer) {
-    return { origin: transfer.origin, destination: transfer.destination, transfer };
+    return {
+      origin: transfer.origin,
+      destination: residence || transfer.destination,
+      transfer,
+    };
   }
   const airport = trip.airport_code?.trim()
     ? `${trip.airport_code.trim()} Airport`
     : 'Airport';
   const origin = [airport, trip.destination].filter(Boolean).join(', ');
-  const destination = trip.neighborhood?.trim()
-    ? `${trip.neighborhood.trim()}, ${trip.destination}`
-    : trip.destination;
-  return { origin, destination, transfer: null };
+  return { origin, destination: residence || trip.destination, transfer: null };
 }
 
 export function formatRouteDistance(distanceMeters: number | null): string | null {

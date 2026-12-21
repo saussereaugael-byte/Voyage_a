@@ -9,6 +9,7 @@ import {
   formatTransportFare,
   localizeTransportMode,
 } from '../../../../lib/destination';
+import { getResidencePoint } from '../../../../lib/routes';
 
 interface ActivityDetails {
   id: string;
@@ -135,7 +136,7 @@ export default function ActivityScreen() {
         <Section title="🚇 Comment s'y rendre">
           <Text>
             {localizeTransportMode(item.transport_mode, trip?.destination, item.title)}
-            {' depuis '}{trip?.excursion_neighborhood ?? trip?.neighborhood ?? trip?.destination}
+            {' depuis '}{trip ? getResidencePoint(trip) || trip.destination : '—'}
           </Text>
           <Text style={{ color: '#666', fontSize: 12 }}>
             {formatTransportDuration(item.transport_duration_min)}

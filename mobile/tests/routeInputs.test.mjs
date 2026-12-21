@@ -12,6 +12,7 @@ const now = Date.parse('2099-01-01T00:00:00.000Z');
 const trip = {
   destination: 'Venise, Italie',
   neighborhood: 'Cannaregio',
+  residence_address: null,
   departure_datetime: '2099-05-10T08:00:00.000Z',
 };
 
@@ -53,8 +54,23 @@ test('applique la même origine à toutes les excursions sans utiliser leur quar
   assert.equal(first.departureTime, undefined);
 });
 
+test('utilise l’adresse exacte du logement en priorité', () => {
+  const input = getExcursionRouteInput({
+    ...trip,
+    residence_address: '12 rue des Tests, 75000 Paris, France',
+  }, {
+    destination: 'Burano',
+    neighborhood: null,
+    day_index: null,
+    start_time: null,
+  }, now);
+  assert(input);
+  assert.equal(input.origin, '12 rue des Tests, 75000 Paris, France');
+  assert.equal(getResidencePoint({ ...trip, residence_address: '   ' }), 'Cannaregio, Venise, Italie');
+});
+
 test('utilise la ville comme repli et évite les localités dupliquées', () => {
-  assert.equal(getResidencePoint({ destination: 'Venise', neighborhood: null }), 'Venise');
+  assert.equal(getResidencePoint({ destination: 'Venise', neighborhood: null, residence_address: null }), 'Venise');
   assert.equal(getExcursionDestination({ destination: 'Burano', neighborhood: 'Burano' }), 'Burano');
   assert.equal(getExcursionRouteInput({ ...trip, destination: ' ' }, {
     destination: 'Burano',

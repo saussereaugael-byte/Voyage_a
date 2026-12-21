@@ -40,6 +40,7 @@ export default function NewTripScreen() {
   const [adults, setAdults] = useState('2');
   const [children, setChildren] = useState<ChildDraft[]>([]);
   const [neighborhood, setNeighborhood] = useState('');
+  const [residenceAddress, setResidenceAddress] = useState('');
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,6 +78,7 @@ export default function NewTripScreen() {
         return_departure_datetime: ret,
         schedule_estimated: true,
         neighborhood: neighborhood.trim() || null,
+        residence_address: residenceAddress.trim() || null,
         status: 'brouillon',
       })
       .select()
@@ -172,6 +174,17 @@ export default function NewTripScreen() {
 
         <Section title="SÉJOUR" />
         <Field label="Quartier de séjour" value={neighborhood} onChangeText={setNeighborhood} placeholder="Cannaregio" />
+        <Field
+          label="Adresse exacte du logement (optionnel)"
+          value={residenceAddress}
+          onChangeText={setResidenceAddress}
+          placeholder="N°, rue, code postal, ville, pays"
+          multiline
+          maxLength={500}
+        />
+        <Text style={{ color: '#777', fontSize: 12, lineHeight: 17 }}>
+          Cette adresse sert de point de départ aux trajets. Si elle est vide, le quartier puis la ville sont utilisés.
+        </Text>
 
         {error ? <Text style={{ color: 'red' }}>{error}</Text> : null}
         {busy ? (

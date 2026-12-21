@@ -6,7 +6,10 @@ export interface ExcursionRouteInput {
   departureTime?: string;
 }
 
-type ResidenceTrip = Pick<Trip, 'destination' | 'neighborhood' | 'departure_datetime'>;
+type ResidenceTrip = Pick<
+  Trip,
+  'destination' | 'neighborhood' | 'residence_address' | 'departure_datetime'
+>;
 type ExcursionRoute = Pick<
   Excursion,
   'destination' | 'neighborhood' | 'day_index' | 'start_time'
@@ -30,8 +33,10 @@ function locality(
 }
 
 export function getResidencePoint(
-  trip: Pick<Trip, 'destination' | 'neighborhood'>,
+  trip: Pick<Trip, 'destination' | 'neighborhood' | 'residence_address'>,
 ): string {
+  const address = clean(trip.residence_address);
+  if (address) return address;
   return clean(trip.destination)
     ? locality(trip.neighborhood, trip.destination)
     : '';
