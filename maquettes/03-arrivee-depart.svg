@@ -20,4 +20,8 @@
   <text x="36" y="514" font-size="12" fill="#8a6d1a">réservation avec siège enfant incluse.</text>
   <rect x="36" y="534" width="150" height="34" rx="8" fill="#111"/>
   <text x="111" y="556" font-size="13" fill="#fff" text-anchor="middle">Voir l'itinéraire</text>
+  <rect x="20" y="630" width="350" height="40" rx="11" fill="#2f5fd0"/>
+  <text x="195" y="655" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">🚆 Calculer les trajets aéroport avec Google Routes</text>
+  <text x="20" y="692" font-size="11" fill="#68707a">Retour : durée, distance, lignes de transport ; tarif « estimation à confirmer »</text>
+  <text x="20" y="708" font-size="11" fill="#68707a">si Google le fournit, sinon « tarif à confirmer auprès de l'opérateur ».</text>
 </svg>
