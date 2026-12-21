@@ -4,6 +4,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../../../lib/supabase';
 import { nearbyMuseums, nearbyRestaurants, type Place } from '../../../../lib/places';
 import type { Trip } from '../../../../lib/types';
+import {
+  formatTransportDuration,
+  formatTransportFare,
+  localizeTransportMode,
+} from '../../../../lib/destination';
 
 interface ActivityDetails {
   id: string;
@@ -129,9 +134,12 @@ export default function ActivityScreen() {
 
         <Section title="🚇 Comment s'y rendre">
           <Text>
-            {item.transport_mode ?? 'Transport local'} depuis {trip?.neighborhood ?? trip?.destination}
-            {item.transport_duration_min ? ` · ~${item.transport_duration_min} min` : ''}
-            {item.transport_price ? ` · ~${item.transport_price} ¥` : ''}
+            {localizeTransportMode(item.transport_mode, trip?.destination, item.title)}
+            {' depuis '}{trip?.excursion_neighborhood ?? trip?.neighborhood ?? trip?.destination}
+          </Text>
+          <Text style={{ color: '#666', fontSize: 12 }}>
+            {formatTransportDuration(item.transport_duration_min)}
+            {' · '}{formatTransportFare(item.transport_price, trip?.destination)}
           </Text>
         </Section>
 

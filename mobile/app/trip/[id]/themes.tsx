@@ -6,6 +6,10 @@ import { THEMES, generatePlanning, tripDays, type Theme } from '../../../lib/pla
 import { fetchForecast } from '../../../lib/weather';
 import type { Trip, Traveler } from '../../../lib/types';
 
+function planningKey(dayIndex: number, startTime: string | null, title: string): string {
+  return `${dayIndex}|${startTime?.slice(0, 5) ?? ''}|${title}`;
+}
+
 export default function ThemesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -49,6 +53,15 @@ export default function ThemesScreen() {
     setError(null);
     setBusy(true);
     const { data: travelers } = await supabase.from('travelers').select('*').eq('trip_id', id);
+    const { data: existing, error: existingError } = await supabase
+      .from('planning_items')
+      .select('day_index, start_time, title')
+      .eq('trip_id', id);
+    if (existingError) {
+      setError(existingError.message);
+      setBusy(false);
+      return;
+    }
 
     await supabase.from('day_themes').delete().eq('trip_id', id);
     const rows = Object.entries(selected).flatMap(([d, themes]) =>
@@ -56,12 +69,19 @@ export default function ThemesScreen() {
     );
     if (rows.length > 0) await supabase.from('day_themes').insert(rows);
 
-    await supabase.from('planning_items').delete().eq('trip_id', id);
     const forecast = await fetchForecast(trip.destination, trip.departure_datetime, trip.return_departure_datetime);
-    const items = generatePlanning(trip, (travelers ?? []) as Traveler[], selected, forecast);
-    const { error: insErr } = await supabase
-      .from('planning_items')
-      .insert(items.map((i) => ({ ...i, trip_id: id })));
+    const existingKeys = new Set(
+      (existing ?? []).map((item) => planningKey(item.day_index, item.start_time, item.title)),
+    );
+    const items = generatePlanning(trip, (travelers ?? []) as Traveler[], selected, forecast)
+      .filter((item) => !existingKeys.has(planningKey(item.day_index, item.start_time, item.title)));
+    let insErr: { message: string } | null = null;
+    if (items.length > 0) {
+      const { error } = await supabase
+        .from('planning_items')
+        .insert(items.map((i) => ({ ...i, trip_id: id })));
+      insErr = error;
+    }
     if (insErr) setError(insErr.message);
     setBusy(false);
     if (!insErr) {
@@ -74,7 +94,7 @@ export default function ThemesScreen() {
     <ScrollView contentContainerStyle={{ padding: 16, gap: 16, backgroundColor: '#fff' }}>
       <Text style={{ fontSize: 18, fontWeight: '700' }}>Thèmes par jour — {trip?.destination}</Text>
       <Text style={{ color: '#777', fontSize: 13 }}>
-        Choisis les thèmes de chaque journée ; chaque activité du planning hérite du thème de sa journée.
+        Choisis les thèmes de chaque journée. La génération ajoute uniquement les activités absentes et conserve les ajouts manuels et les suggestions.
       </Text>
 
       {days.map((day, dayIndex) => (
@@ -115,7 +135,7 @@ export default function ThemesScreen() {
         <ActivityIndicator style={{ marginVertical: 8 }} />
       ) : (
         <Pressable onPress={generate} style={{ backgroundColor: '#111', padding: 14, borderRadius: 10 }}>
-          <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>Générer le planning</Text>
+          <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '600' }}>Ajouter les activités manquantes</Text>
         </Pressable>
       )}
     </ScrollView>
