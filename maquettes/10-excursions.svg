@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="390" height="844" fill="#f8f9fb"/>
+  <text x="20" y="34" font-size="13" fill="#111">9:41</text>
+  <text x="20" y="76" font-size="22" font-weight="800" fill="#111">Excursions — Venise</text>
+  <text x="20" y="99" font-size="12" fill="#68707a">Itinéraires depuis le logement vers chaque zone d'excursion</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="20" y="118" width="130" height="30" rx="15" fill="#6c4cc4"/><text x="85" y="138" fill="#fff" font-weight="600">📍 Zone principale</text>
+    <rect x="158" y="118" width="80" height="30" rx="15" fill="#f0f1f3"/><text x="198" y="138" fill="#222">⛴️ Murano</text>
+    <rect x="246" y="118" width="124" height="30" rx="15" fill="#f0f1f3"/><text x="308" y="138" fill="#222">＋ Nouvelle excursion</text>
+  </g>
+  <rect x="20" y="164" width="350" height="180" rx="14" fill="#fff" stroke="#e2e5e9"/>
+  <text x="34" y="192" font-size="15" font-weight="700" fill="#111">📍 Zone principale — Cannaregio</text>
+  <text x="34" y="212" font-size="12" fill="#68707a">Origine : 12 Calle del Ospizio, Venise (adresse du logement)</text>
+  <g font-size="12">
+    <rect x="34" y="226" width="100" height="56" rx="9" fill="#eaf7ee" stroke="#bfe6c9"/>
+    <text x="84" y="248" text-anchor="middle" font-weight="700" fill="#1c7a33">🚶 Marche · conseillée</text>
+    <text x="84" y="268" text-anchor="middle" fill="#1c7a33">850 m · 11 min</text>
+    <rect x="144" y="226" width="100" height="56" rx="9" fill="#f3f6fb"/>
+    <text x="194" y="248" text-anchor="middle" font-weight="600" fill="#40506a">🚇 Transport public</text>
+    <text x="194" y="268" text-anchor="middle" fill="#40506a">Vaporetto · 14 min</text>
+    <rect x="254" y="226" width="102" height="56" rx="9" fill="#f3f6fb"/>
+    <text x="305" y="248" text-anchor="middle" font-weight="600" fill="#40506a">🚗 Voiture</text>
+    <text x="305" y="268" text-anchor="middle" fill="#40506a">3,2 km · 12 min</text>
+  </g>
+  <text x="34" y="308" font-size="11" fill="#68707a">Motif : marche privilégiée sur courte distance (850 m). Itinéraire à pied en bêta.</text>
+  <rect x="34" y="318" width="322" height="16" rx="8" fill="#f0f1f3"/>
+  <rect x="20" y="360" width="350" height="180" rx="14" fill="#fff" stroke="#e2e5e9"/>
+  <text x="34" y="388" font-size="15" font-weight="700" fill="#111">⛴️ Murano</text>
+  <text x="34" y="408" font-size="12" fill="#68707a">Origine : adresse du logement → embarcadero Fondamente Nove</text>
+  <g font-size="12">
+    <rect x="34" y="422" width="100" height="56" rx="9" fill="#f3f6fb"/>
+    <text x="84" y="444" text-anchor="middle" font-weight="600" fill="#40506a">🚶 Marche</text>
+    <text x="84" y="464" text-anchor="middle" fill="#40506a">5,1 km · 62 min</text>
+    <rect x="144" y="422" width="100" height="56" rx="9" fill="#eaf7ee" stroke="#bfe6c9"/>
+    <text x="194" y="444" text-anchor="middle" font-weight="700" fill="#1c7a33">🚇 Vaporetto · conseillé</text>
+    <text x="194" y="464" text-anchor="middle" fill="#1c7a33">Ligne 12 · 25 min</text>
+    <rect x="254" y="422" width="102" height="56" rx="9" fill="#f3f6fb"/>
+    <text x="305" y="444" text-anchor="middle" font-weight="600" fill="#40506a">🚗 Voiture</text>
+    <text x="305" y="464" text-anchor="middle" fill="#40506a">indisponible</text>
+  </g>
+  <text x="34" y="504" font-size="11" fill="#68707a">Motif : transports locaux privilégiés (écart de durée limité). Tarif : à confirmer auprès de l'opérateur.</text>
+  <rect x="20" y="556" width="350" height="40" rx="11" fill="#2f5fd0"/>
+  <text x="195" y="581" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">⇄ Comparer les trajets de toutes les excursions</text>
+</svg>
