@@ -2,8 +2,8 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.1";
 import {
   buildGoogleRoutesRequest,
-  GOOGLE_ROUTES_FIELD_MASK,
   googleRoutesErrorMessage,
+  googleRoutesFieldMask,
   parseGoogleTransitRoute,
 } from "../_shared/googleRoutes.ts";
 
@@ -45,7 +45,7 @@ serve(async (req) => {
       return json({
         error: "invalid_route_request",
         message:
-          "Indiquez une origine, une destination et une date de départ valides.",
+          "Indiquez une origine, une destination, un mode de transport et une date de départ valides.",
       }, 400);
     }
     const apiKey = Deno.env.get("GOOGLE_ROUTES_API_KEY");
@@ -65,7 +65,7 @@ serve(async (req) => {
           headers: {
             "Content-Type": "application/json",
             "X-Goog-Api-Key": apiKey,
-            "X-Goog-FieldMask": GOOGLE_ROUTES_FIELD_MASK,
+            "X-Goog-FieldMask": googleRoutesFieldMask(request.travelMode),
           },
           body: JSON.stringify(request),
           signal: AbortSignal.timeout(20000),
@@ -84,11 +84,11 @@ serve(async (req) => {
       }, response.status === 400 ? 400 : 502);
     }
     const payload = await response.json().catch(() => null);
-    const route = parseGoogleTransitRoute(payload);
+    const route = parseGoogleTransitRoute(payload, request.travelMode);
     if (!route) {
       return json({
         error: "no_route_found",
-        message: "Aucun itinéraire de transport en commun n’a été trouvé.",
+        message: "Aucun itinéraire n’a été trouvé pour ce mode de transport.",
       }, 404);
     }
     return json({ route });

@@ -9,6 +9,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import SuggestionCard from '../../../components/SuggestionCard';
 import ExcursionPicker from '../../../components/ExcursionPicker';
+import ExcursionRoutes from '../../../components/ExcursionRoutes';
 import { searchAndSaveDeviceSuggestions } from '../../../lib/deviceSuggestions';
 import { functionErrorMessage } from '../../../lib/functionError';
 import { THEMES, tripDays } from '../../../lib/planner';
@@ -202,6 +203,8 @@ export default function SuggestionsScreen() {
         onSelect={setSelectedExcursionId}
         onCreate={createExcursion}
       />
+
+      {trip ? <ExcursionRoutes trip={trip} excursions={excursions} /> : null}
 
       <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 13, gap: 10, borderWidth: 1, borderColor: '#e5e7eb' }}>
         <Text style={{ fontWeight: '700' }}>Rechercher par thème</Text>

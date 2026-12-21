@@ -41,6 +41,7 @@ create table if not exists public.trips (
   return_arrival_datetime timestamptz,
   schedule_estimated boolean not null default false,
   neighborhood text,
+  residence_address text,
   excursion_destination text,
   excursion_neighborhood text,
   status trip_status not null default 'brouillon',
@@ -183,6 +184,7 @@ where (t.excursion_destination is not null or t.excursion_neighborhood is not nu
 alter table public.trips alter column user_id set default auth.uid();
 alter table public.trips add column if not exists excursion_destination text;
 alter table public.trips add column if not exists excursion_neighborhood text;
+alter table public.trips add column if not exists residence_address text;
 
 -- Ajout de la colonne theme sur planning_items (bases existantes)
 alter table public.planning_items add column if not exists theme theme_type;

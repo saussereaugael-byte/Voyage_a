@@ -20,6 +20,8 @@ test('Venise utilise les euros et les bateau-bus', () => {
   assert.equal(profile.currencyCode, 'EUR');
   assert.equal(profile.currencySymbol, '€');
   assert.equal(profile.publicTransportMode, 'Vaporetto (bateau-bus)');
+  assert.equal(getDestinationProfile('Burano').currencyCode, 'EUR');
+  assert.equal(getDestinationProfile('San Marco').publicTransportMode, 'Vaporetto (bateau-bus)');
   assert.equal(getTransportDetails('boat', 'Venise').mode, 'Vaporetto (bateau-bus)');
   assert.equal(getTransportDetails('public', 'Venise').price, null);
   assert.equal(getTransportDetails('public', 'Venise').durationMin, null);
@@ -79,4 +81,5 @@ test('le tarif indicatif de Venise est limité à VCE et Cannaregio', () => {
   assert.equal(getAirportTransfer('Venise', 'Cannaregio', null), null);
   assert.equal(getAirportTransfer('Venise', 'San Marco', 'VCE'), null);
   assert.equal(getAirportTransfer('Paris', 'Cannaregio', 'VCE'), null);
+  assert.equal(getAirportTransfer('Burano', 'Cannaregio', 'VCE'), null);
 });

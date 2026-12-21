@@ -4,6 +4,18 @@ import {
   type AirportTransferProfile,
 } from './destination';
 import type { Trip } from './types';
+import { getResidencePoint } from './routeInputs';
+
+export {
+  getExcursionDepartureTime,
+  getExcursionDestination,
+  getExcursionRouteInput,
+  getResidencePoint,
+  routeDepartureTime,
+} from './routeInputs';
+
+export const ROUTE_TRAVEL_MODES = ['WALK', 'TRANSIT', 'DRIVE'] as const;
+export type RouteTravelMode = (typeof ROUTE_TRAVEL_MODES)[number];
 
 export interface TransitFare {
   amount: number;
@@ -15,6 +27,8 @@ export interface TransitRoute {
   distanceMeters: number | null;
   summary: string | null;
   transitLines: string[];
+  vehicleTypes: string[];
+  travelMode: RouteTravelMode;
   fare: TransitFare | null;
   fareStatus: 'google_estimated' | 'operator_required';
 }
@@ -22,6 +36,8 @@ export interface TransitRoute {
 export type TransitRouteResult =
   | { status: 'ok'; route: TransitRoute }
   | { status: 'unavailable'; message: string };
+
+export type RouteOptions = Partial<Record<RouteTravelMode, TransitRouteResult>>;
 
 export interface AirportRouteInput {
   origin: string;
@@ -48,6 +64,13 @@ export function parseTransitRoute(value: unknown): TransitRoute | null {
   const transitLines = Array.isArray(input.transitLines)
     ? input.transitLines.filter((line): line is string => typeof line === 'string')
     : [];
+  const vehicleTypes = Array.isArray(input.vehicleTypes)
+    ? input.vehicleTypes.filter((type): type is string => typeof type === 'string')
+    : [];
+  const travelMode: RouteTravelMode =
+    input.travelMode === 'DRIVE' || input.travelMode === 'WALK'
+      ? input.travelMode
+      : 'TRANSIT';
   const fareInput = record(input.fare);
   const fareAmount = fareInput?.amount;
   const fareCurrency = typeof fareInput?.currencyCode === 'string'
@@ -62,44 +85,48 @@ export function parseTransitRoute(value: unknown): TransitRoute | null {
     distanceMeters,
     summary: typeof input.summary === 'string' ? input.summary : null,
     transitLines,
+    vehicleTypes,
+    travelMode,
     fare,
     fareStatus: fare ? 'google_estimated' : 'operator_required',
   };
 }
 
 export function getAirportRouteInput(
-  trip: Pick<Trip, 'destination' | 'neighborhood' | 'airport_code'>,
+  trip: Pick<
+    Trip,
+    'destination' | 'neighborhood' | 'residence_address' | 'airport_code'
+  >,
 ): AirportRouteInput {
   const transfer = getAirportTransfer(
     trip.destination,
     trip.neighborhood,
     trip.airport_code,
   );
+  const residence = getResidencePoint(trip);
   if (transfer) {
-    return { origin: transfer.origin, destination: transfer.destination, transfer };
+    return {
+      origin: transfer.origin,
+      destination: residence || transfer.destination,
+      transfer,
+    };
   }
   const airport = trip.airport_code?.trim()
     ? `${trip.airport_code.trim()} Airport`
     : 'Airport';
   const origin = [airport, trip.destination].filter(Boolean).join(', ');
-  const destination = trip.neighborhood?.trim()
-    ? `${trip.neighborhood.trim()}, ${trip.destination}`
-    : trip.destination;
-  return { origin, destination, transfer: null };
+  return { origin, destination: residence || trip.destination, transfer: null };
 }
 
-export function routeDepartureTime(value: string | null | undefined): string | undefined {
-  if (!value) return undefined;
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {
-    return undefined;
-  }
-  return date.toISOString();
+export function formatRouteDistance(distanceMeters: number | null): string | null {
+  if (distanceMeters === null) return null;
+  return `${(distanceMeters / 1000).toFixed(1).replace('.', ',')} km`;
 }
 
-export async function fetchTransitRoute(
+export async function fetchRoute(
   origin: string,
   destination: string,
+  travelMode: RouteTravelMode,
   departureTime?: string,
 ): Promise<TransitRouteResult> {
   if (!origin.trim() || !destination.trim()) {
@@ -107,7 +134,12 @@ export async function fetchTransitRoute(
   }
   try {
     const { data, error } = await supabase.functions.invoke('routes', {
-      body: { origin, destination, ...(departureTime ? { departureTime } : {}) },
+      body: {
+        origin,
+        destination,
+        travelMode,
+        ...(departureTime ? { departureTime } : {}),
+      },
     });
     if (error) {
       return {
@@ -122,7 +154,13 @@ export async function fetchTransitRoute(
         status: 'unavailable',
         message: typeof payload?.message === 'string'
           ? payload.message
-          : 'Aucun itinéraire de transport en commun trouvé.',
+          : 'Aucun itinéraire trouvé pour ce mode de transport.',
+      };
+    }
+    if (route.travelMode !== travelMode) {
+      return {
+        status: 'unavailable',
+        message: 'Redéploie l’Edge Function Routes pour activer la comparaison des modes.',
       };
     }
     return { status: 'ok', route };
@@ -132,4 +170,34 @@ export async function fetchTransitRoute(
       message: 'Le service d’itinéraire est momentanément inaccessible.',
     };
   }
+}
+
+export function fetchTransitRoute(
+  origin: string,
+  destination: string,
+  departureTime?: string,
+): Promise<TransitRouteResult> {
+  return fetchRoute(origin, destination, 'TRANSIT', departureTime);
+}
+
+export async function fetchRouteOptions(
+  origin: string,
+  destination: string,
+  departureTime?: string,
+): Promise<RouteOptions> {
+  const entries = await Promise.all(
+    ROUTE_TRAVEL_MODES.map(async (mode) => {
+      try {
+        return [mode, await fetchRoute(origin, destination, mode, departureTime)] as const;
+      } catch {
+        return [mode, {
+          status: 'unavailable',
+          message: 'Ce mode de transport est momentanément indisponible.',
+        }] as const;
+      }
+    }),
+  );
+  const options: RouteOptions = {};
+  for (const [mode, result] of entries) options[mode] = result;
+  return options;
 }

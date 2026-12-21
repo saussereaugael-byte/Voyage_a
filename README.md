@@ -64,6 +64,14 @@ La génération depuis l’écran **Thèmes** est additive : elle insère seulem
 
 Pour les trajets aéroport, le bouton **« Calculer les trajets aéroport avec Google Routes »** appelle l’Edge Function `routes` avec le JWT de l’utilisateur. La fonction utilise `computeRoutes` en mode `TRANSIT` et retourne une durée, une distance et les lignes de transport disponibles. Si Google fournit `travelAdvisory.transitFare`, le montant et sa devise sont retournés avec `fareStatus: google_estimated` et affichés comme une estimation à confirmer. Sinon, `fare` reste `null` et `fareStatus` vaut `operator_required` : le tarif doit alors venir de l’opérateur ou de ses données GTFS.
 
+Dans l’écran **Suggestions**, chaque excursion dispose de son propre calcul **point de résidence → destination de l’excursion**. Le point de résidence est l’adresse exacte du logement lorsqu’elle est renseignée, sinon le quartier de séjour puis la ville du voyage ; le quartier de l’excursion précise son arrivée sans devenir le point de départ. La comparaison à la demande porte sur `WALK`, `TRANSIT` et `DRIVE`, jusqu’à trois appels Routes par excursion ; le calcul groupé traite les excursions une par une. Chaque carte affiche la **distance**, le **mode conseillé**, le **temps de trajet** et le motif de la recommandation. La marche est privilégiée pour les courtes distances, les transports locaux sont privilégiés à Venise si l’écart de durée reste limité, et les modes indisponibles sont signalés. Les itinéraires à pied affichent l’avertissement bêta de Google. Il faut redéployer l’Edge Function pour activer cette comparaison multi-modes.
+
+L’adresse exacte du logement se renseigne lors de la création du voyage et se modifie dans sa fiche avec **« Enregistrer l’adresse »**. Elle est stockée dans `trips.residence_address` et utilisée comme origine prioritaire pour les excursions, les trajets aéroport et l’origine affichée sur les fiches activités. Laisser le champ vide conserve le repli quartier puis ville. Sur une base existante, appliquer le script idempotent `supabase/schema.sql` ou uniquement :
+
+```sql
+alter table public.trips add column if not exists residence_address text;
+```
+
 Activer **Routes API** dans Google Cloud et configurer le secret côté Supabase :
 
 ```bash
@@ -73,7 +81,7 @@ supabase functions deploy routes
 
 La même clé Google Cloud que Places peut être utilisée si Routes API est activé et si ses restrictions le permettent. Une clé serveur distincte, restreinte à Routes API, est recommandée. Ne pas ajouter cette clé dans `mobile/.env` ni dans une variable `EXPO_PUBLIC_*`.
 
-Pour un déploiement depuis le dashboard Supabase, créer une Edge Function nommée `routes`, coller le contenu de `supabase/dashboard/routes.ts`, ajouter le secret `GOOGLE_ROUTES_API_KEY`, puis déployer. Le fichier dashboard épingle l’import partagé à un commit GitHub précis.
+Pour un déploiement depuis le dashboard Supabase, créer une Edge Function nommée `routes`, coller le contenu de `supabase/dashboard/routes.ts`, ajouter le secret `GOOGLE_ROUTES_API_KEY`, puis déployer. Le fichier dashboard épingle l’import partagé à un commit GitHub précis. Pour les excursions multi-modes, remplacer également le code de la fonction existante par cette nouvelle version avant de tester.
 
 Le tarif de **18 € (EUR)** pour **Aéroport de Venise-Marco-Polo (VCE) → Cannaregio** est une indication fournie par l’utilisateur, pas un tarif officiel vérifié. Il est affiché avec la mention **« tarif indicatif à confirmer »**, uniquement lorsque le code aéroport est `VCE` et le quartier `Cannaregio`. Il n’est pas appliqué aux autres trajets ni au trajet retour.
 
@@ -107,7 +115,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute ces 
 ## Sources et vérification des informations
 
 - Google Places Texte et Nearby, côté Supabase : identité du lieu, adresse, coordonnées et lien Google Maps.
-- Google Routes `computeRoutes`, côté Supabase : itinéraire de transport en commun, durée, distance et estimation du tarif lorsqu’elle est disponible ; toute estimation reste à confirmer auprès de l’opérateur.
+- Google Routes `computeRoutes`, côté Supabase : itinéraires à pied, en transports en commun ou en voiture, avec durée, distance et estimation du tarif transit lorsqu’elle est disponible ; toute estimation reste à confirmer auprès de l’opérateur.
 - OpenStreetMap via Photon puis Nominatim, uniquement dans le secours depuis le téléphone : complément de lieux, adresse, cuisine, horaires et accessibilité renseignés par la communauté.
 - Mistral AI : idées et rédaction contextualisée, clairement distinguées des fiches sourcées.
 
