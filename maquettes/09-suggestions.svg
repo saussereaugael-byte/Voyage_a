@@ -2,7 +2,7 @@
   <rect width="390" height="844" fill="#f8f9fb"/>
   <text x="20" y="34" font-size="13" fill="#111">9:41</text>
   <text x="20" y="76" font-size="22" font-weight="800" fill="#111">Suggestions — Tokyo</text>
-  <text x="20" y="99" font-size="12" fill="#68707a">Lieux nommés et documentés près du quartier</text>
+  <text x="20" y="99" font-size="12" fill="#68707a">Lieux nommés près de l'excursion active (sélecteur 🧭 en haut du portail)</text>
   <rect x="20" y="120" width="350" height="42" rx="11" fill="#eaf1ff"/>
   <text x="195" y="146" font-size="13" font-weight="600" text-anchor="middle" fill="#2f5fd0">💬 Demander une idée à l’assistant</text>
   <rect x="20" y="178" width="350" height="142" rx="12" fill="#fff" stroke="#e5e7eb"/>

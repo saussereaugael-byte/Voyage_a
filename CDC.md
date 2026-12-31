@@ -4,7 +4,7 @@
 | | |
 |---|---|
 | **Projet** | Voyage_a |
-| **Version du document** | 1.3 |
+| **Version du document** | 1.4 |
 | **Statut** | Brouillon |
 | **Licence** | MIT |
 
@@ -35,6 +35,7 @@ L'utilisateur saisit les informations de base du voyage :
 | **Voyageurs** | Nombre total de voyageurs |
 | **Enfants** | Nombre d'enfants et **âge de chaque enfant**, avec l'indication « marche » / « ne marche pas » (poussette) — impacte les préconisations de transport et d'activités |
 | **Quartier de séjour** | Adresse ou quartier d'hébergement |
+| **Adresse exacte du logement** | Adresse postale facultative, renseignée à la création et modifiable dans la fiche du voyage ; utilisée comme **origine prioritaire** pour tous les itinéraires (excursions, trajets aéroport) |
 
 ### 2.2 Organisation de l'arrivée
 À partir de l'**horaire d'atterrissage**, de la **destination** et du **quartier de séjour**, l'application préconise :
@@ -43,6 +44,8 @@ L'utilisateur saisit les informations de base du voyage :
 - le **temps de trajet estimé** et le **coût estimé**,
 - les adaptations liées aux enfants (siège auto, poussette, fatigue, heure tardive).
 
+Les trajets aéroport ↔ logement sont calculés à la demande via **Google Routes** (`computeRoutes`) : durée, distance et lignes de transport retournées ; si Google fournit un tarif de transport en commun (`travelAdvisory.transitFare`), il est affiché comme **estimation à confirmer** (`google_estimated`), sinon le tarif reste à la charge de l'opérateur (`operator_required`). Un tarif indicatif « à confirmer » peut être affiché pour des trajets identifiés (ex. VCE → Cannaregio).
+
 ### 2.3 Organisation du départ
 De manière symétrique, à partir de l'**horaire de décollage**, du **quartier de séjour** et des contraintes du vol (compagnie, bagages, délais d'enregistrement), l'application préconise :
 - le **mode de transport** pour rejoindre l'aéroport (taxi, VTC, métro, bus, train, navette…),
@@ -50,13 +53,15 @@ De manière symétrique, à partir de l'**horaire de décollage**, du **quartier
 - le **temps de trajet estimé** et le **coût estimé**,
 - les adaptations liées aux voyageurs (sièges auto et poussettes pour les enfants, heure matinale, quantité de bagages).
 
+Le trajet logement → aéroport est également calculable via **Google Routes** (bouton « Calculer les trajets aéroport »), avec la même distinction entre tarif estimé par Google et tarif à relever auprès de l'opérateur.
+
 ### 2.4 Météo de la destination
 - Récupération des **informations météorologiques** de la destination sur la période du voyage (prévisions jour par jour : température, précipitations, vent, pictogramme).
 - Affichage clair de la météo dans la fiche du voyage.
 - Le **planning est construit en fonction de la météo** : activités extérieures privilégiées par beau temps, activités couvertes (musées, centres commerciaux, aquariums…) en cas de pluie.
 
-### 2.5 Thèmes d'activités
-L'utilisateur choisit un ou plusieurs **thèmes** qui orientent les préconisations :
+### 2.5 Thèmes d'activités (par jour)
+L'utilisateur choisit un ou plusieurs **thèmes par jour de voyage** (et chaque activité du planning porte son propre thème), qui orientent les préconisations :
 - Musées & culture
 - Gastronomie
 - Visites guidées / monuments
@@ -75,8 +80,8 @@ Quand une activité est préconisée, sa page affiche :
 - la **durée** de l'activité,
 - **ce qu'il est possible de faire après** (chaînage d'activités),
 - **où manger à proximité** (restaurants recommandés à proximité),
-- **comment se rendre sur place** (itinéraire depuis le logement ou l'activité précédente),
-- les **prix des transports en commun** pour s'y rendre.
+- **comment se rendre sur place** (itinéraire depuis le logement ou l'activité précédente), avec un mode parmi `walking` / `public` / `boat` (à Venise, les transports publics et activités bateau passent par le **Vaporetto**),
+- les **prix des transports en commun** pour s'y rendre, affichés dans la **devise de la destination** (code ISO, ex. `18 € (EUR)`, `SOM (KGS)`) ; tant qu'aucune source fiable ne fournit prix ou durée, l'affichage indique « tarif à vérifier » / « durée à vérifier ».
 
 ### 2.7 Chatbot IA et adaptation du planning
 - Un **chatbot IA** intégré permet à l'utilisateur de demander des idées, de rechercher des restaurants ou activités à proximité et de faire des retours en langage naturel (« trop chargé le mardi », « on veut plus de musées », « les enfants n'aiment pas marcher »…).
@@ -85,13 +90,19 @@ Quand une activité est préconisée, sa page affiche :
 - Le chatbot répond aussi aux questions sur le voyage (météo, transports, horaires) sans modifier les vols, les dates ou les voyageurs.
 
 ### 2.8 Portail de suggestions documentées
-- Un portail relié à chaque voyage présente des **lieux nommés** correspondant à sa destination, son quartier, ses dates, ses voyageurs et ses thèmes.
-- Les recherches combinent **Google Places et OpenStreetMap** dans un rayon de 5 km, avec déduplication des résultats.
+- Un portail relié à chaque voyage présente des **lieux nommés** correspondant à sa destination, son quartier, ses dates, ses voyageurs, ses thèmes et **l'excursion sélectionnée**.
+- Les recherches sont effectuées **côté serveur via Google Places** (texte puis Nearby) dans un rayon de 5 km, avec déduplication ; si l'Edge Function échoue, le portail bascule en **secours depuis le mobile** via **OpenStreetMap (Photon, puis Nominatim)**. Aucune fiche non sourcée n'est inventée.
 - Chaque fiche indique sa source et, lorsque disponible : description, raison de la recommandation, adresse, coordonnées, durée conseillée, horaires, note, nombre d'avis, niveau de prix, site officiel et lien cartographique.
 - L'utilisateur peut filtrer par thème et par statut, enregistrer ou masquer une suggestion, puis l'ajouter transactionnellement au planning à un jour et une heure choisis.
 - Les suggestions rédigées par Mistral AI sont distinguées des fiches sourcées et portent la mention « informations à vérifier ».
 
-### 2.9 Gestion de l'historique des voyages
+### 2.9 Excursions multiples
+- Un voyage peut comporter **plusieurs excursions** (titre, ville, quartier, jour et horaire optionnels), sans modifier le quartier de séjour.
+- Le portail permet de **créer des excursions** et de choisir **celle utilisée pour la prochaine recherche** ; chaque suggestion et chaque activité du planning est reliée à son excursion.
+- Chaque excursion dispose de son propre calcul d'itinéraire **point de résidence → destination de l'excursion** (origine : adresse exacte du logement, sinon quartier de séjour, sinon ville du voyage ; le quartier de l'excursion précise l'arrivée sans devenir le point de départ).
+- Une **comparaison à la demande** porte sur les modes `WALK`, `TRANSIT` et `DRIVE` (jusqu'à trois appels Google Routes par excursion), et un calcul groupé traite les excursions une par une ; chaque carte affiche distance, mode conseillé, temps de trajet et le motif de la recommandation (marche privilégiée sur courte distance, transports locaux privilégiés à Venise si l'écart de durée reste limité, modes indisponibles signalés, avertissement bêta pour la marche).
+
+### 2.10 Gestion de l'historique des voyages
 - Les voyages sont **historisés**.
 - L'utilisateur peut consulter ses voyages **passés** et **à venir**.
 - Il peut **ajouter un nouveau voyage** à planifier.
@@ -103,15 +114,16 @@ Quand une activité est préconisée, sa page affiche :
 ## 3. Parcours utilisateur (synthèse)
 
 1. **Accueil** : liste des voyages (à venir / passés / archivés) + bouton « Nouveau voyage ».
-2. **Création** : formulaire vol + voyageurs + quartier.
-3. **Arrivée & départ** : préconisations d'organisation de l'arrivée et du départ (transports locaux, horaires, coûts).
+2. **Création** : formulaire vol + voyageurs + enfants + quartier + adresse exacte du logement.
+3. **Arrivée & départ** : préconisations d'organisation de l'arrivée et du départ (transports locaux, horaires, coûts), calculables via Google Routes.
 4. **Météo** : affichage des prévisions de la destination.
-5. **Thèmes** : sélection des centres d'intérêt.
-6. **Planning** : planning jour par jour généré (météo + thèmes + contraintes voyageurs).
-7. **Détail activité** : fiche complète (image, texte, durée, enchaînement, restaurants, accès, prix transports).
+5. **Thèmes** : sélection des centres d'intérêt **par jour**.
+6. **Planning** : planning jour par jour généré (météo + thèmes du jour + contraintes voyageurs).
+7. **Détail activité** : fiche complète (image, texte, durée, enchaînement, restaurants, accès, prix transports en devise locale).
 8. **Chatbot** : recherches, suggestions et ajustements du planning avec actions et validation.
-9. **Suggestions** : portail de lieux nommés et documentés, enregistrables et ajoutables au planning.
-10. **Historique** : consultation, ajout, suppression (avortés), archivage.
+9. **Suggestions** : portail de lieux nommés et documentés, avec sélecteur d'excursion, enregistrables et ajoutables au planning.
+10. **Excursions & itinéraires** : liste des excursions du voyage et comparaison multi-modes (marche / transports / voiture) depuis le logement.
+11. **Historique** : consultation, ajout, suppression (avortés), archivage.
 
 ---
 
@@ -135,7 +147,8 @@ Quand une activité est préconisée, sa page affiche :
 | Horaires de vol | **Hybride** : saisie manuelle (compagnie + n° de vol + date) enrichie si possible par une API de statut de vol en tier gratuit (OpenSky Network — gratuit, ~4 000 crédits/jour ; AviationStack ~100 req/mois ; AeroDataBox ~600 unités/mois). Aucune API gratuite et illimitée ne fournit d'horaires planifiés fiables (OAG/Cirium/FlightAware sont payants) |
 | Météo | API météo (ex. OpenWeatherMap, Météo-France) |
 | Transports locaux & prix | Données ouvertes des réseaux de transport des villes (GTFS) + estimation de tarifs |
-| Lieux, activités, restaurants, images | **Google Places API (New)** + **OpenStreetMap / Nominatim** en complément, avec source conservée |
+| Lieux, activités, restaurants, images | **Google Places API (New)** côté serveur (texte puis Nearby) + **OpenStreetMap (Photon / Nominatim)** en secours depuis le mobile, avec source conservée |
+| Itinéraires (aéroport, excursions) | **Google Routes API** (`computeRoutes` : WALK / TRANSIT / DRIVE), tarif transit estimé lorsqu'il est fourni, sinon opérateur requis |
 | Chatbot IA | Modèle de langage (Mistral AI) avec contexte du voyage |
 | Stockage | Base de données + stockage des images ; comptes utilisateurs |
 
@@ -172,4 +185,7 @@ Le socle doit rester **léger et simple à maintenir**, sans serveur dédié à 
 - Le chatbot propose des actions concrètes et ne modifie le planning qu'après validation explicite d'opérations ciblées.
 - L'utilisateur peut rechercher un restaurant ou une activité nommée à proximité et consulter sa source et ses informations pratiques.
 - Le portail propose des suggestions reliées au voyage, enregistrables et ajoutables à un créneau choisi.
+- Un voyage peut contenir plusieurs excursions ; chaque excursion affiche la comparaison de ses itinéraires (marche / transports / voiture) depuis le logement, avec mode conseillé et motif.
+- Les trajets aéroport sont calculables via Google Routes, avec tarif affiché comme estimation à confirmer ou comme restant à relever auprès de l'opérateur.
+- Les prix de transport sont affichés dans la devise de la destination ; à défaut de source fiable, « tarif à vérifier » est affiché.
 - Les voyages peuvent être ajoutés, consultés (passés/à venir), supprimés (avortés) et archivés.
